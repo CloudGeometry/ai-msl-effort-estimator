@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI-MSL Effort Estimator</title>
+<style>
+  /* Layout: single centered column (max 720px); size picker as a wrapping row of cards; two result tiles side by side. */
+  :root{
+    --bg:#eef1f6; --surface:#ffffff; --surface-2:#f3f6fb;
+    --ink:#161b26; --muted:#5a6678; --line:#dde3ec;
+    --accent:#2a5bd7; --accent-soft:#e7edfc;
+    --good:#0a7d55; --good-soft:#e2f3ec;
+    --shadow:0 1px 2px rgba(20,27,38,.05),0 6px 20px rgba(20,27,38,.06);
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --bg:#0d1119; --surface:#161c27; --surface-2:#1b2230;
+      --ink:#e8ecf4; --muted:#97a2b5; --line:#2a3344;
+      --accent:#6f97ff; --accent-soft:#1a2740;
+      --good:#49c58c; --good-soft:#15291f;
+      --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 26px rgba(0,0,0,.35);
+      color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0d1119; --surface:#161c27; --surface-2:#1b2230;
+    --ink:#e8ecf4; --muted:#97a2b5; --line:#2a3344;
+    --accent:#6f97ff; --accent-soft:#1a2740;
+    --good:#49c58c; --good-soft:#15291f;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 26px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.55 "IBM Plex Sans",-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    padding-block:32px 40px;
+    padding-left:max(16px,env(safe-area-inset-left,0px));
+    padding-right:max(16px,env(safe-area-inset-right,0px));
+  }
+  img{max-width:100%}
+  [hidden]{display:none!important}
+  .wrap{max-width:720px;margin:0 auto}
+  .num{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+
+  header{margin-bottom:22px}
+  .eyebrow{display:inline-flex;align-items:center;gap:7px;background:var(--accent-soft);color:var(--accent);
+    border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600;letter-spacing:.02em;margin-bottom:14px}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+  h1{font-size:clamp(24px,5vw,30px);line-height:1.15;margin:0 0 8px;font-weight:700;text-wrap:balance;letter-spacing:-.01em}
+  .lede{color:var(--muted);margin:0;font-size:15.5px;max-width:58ch}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:var(--shadow)}
+  .card + .card{margin-top:16px}
+  .q{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 14px}
+
+  .sizes{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  @media(min-width:560px){.sizes{grid-template-columns:repeat(4,1fr)}}
+  .size{display:flex;flex-direction:column;gap:3px;text-align:left;padding:13px 14px;border:1.5px solid var(--line);
+    background:var(--surface-2);color:var(--ink);border-radius:12px;cursor:pointer;transition:border-color .12s,background .12s,transform .05s}
+  .size:hover{border-color:var(--accent)}
+  .size:active{transform:translateY(1px)}
+  .size:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .size[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+  .size .tag{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:15px}
+  .size[aria-pressed="true"] .tag{color:var(--accent)}
+  .size .name{font-size:14px;font-weight:600}
+  .size .loc{font-size:12px;color:var(--muted);font-family:"IBM Plex Mono",monospace}
+
+  .result{display:grid;grid-template-columns:1fr;gap:14px;margin-top:4px}
+  @media(min-width:520px){.result{grid-template-columns:1fr 1fr}}
+  .tile{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--surface-2)}
+  .tile.msl{background:var(--accent-soft);border-color:transparent}
+  .tile .k{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 8px}
+  .tile.msl .k{color:var(--accent)}
+  .tile .v{font-size:clamp(28px,7vw,36px);font-weight:700;line-height:1;letter-spacing:-.02em}
+  .tile .v small{font-size:.5em;font-weight:600;color:var(--muted);letter-spacing:0}
+  .tile .u{font-size:13px;color:var(--muted);margin-top:8px}
+
+  .takeaway{margin-top:16px;padding:16px 18px;border:1px solid var(--line);border-left:3px solid var(--good);
+    border-radius:12px;background:var(--good-soft);font-size:15px;line-height:1.5}
+  .takeaway b{color:var(--good)}
+
+  details{margin-top:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+  summary{cursor:pointer;padding:14px 18px;font-size:13.5px;font-weight:600;color:var(--accent);list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"  +";color:var(--muted);font-family:monospace}
+  details[open] summary::after{content:"  \2013"}
+  .details-body{padding:0 18px 18px}
+  .tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse;width:100%;min-width:460px;font-size:13px}
+  th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;white-space:nowrap}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+  td.n{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+  tr[data-active="true"] td{background:var(--accent-soft)}
+  .caveats{font-size:13px;color:var(--muted);line-height:1.6;margin:14px 0 0}
+  .caveats li{margin-bottom:5px}
+
+  footer{margin-top:22px;font-size:12.5px;color:var(--muted);line-height:1.6}
+  footer code{font-family:"IBM Plex Mono",monospace;font-size:12px;background:var(--surface-2);padding:1px 5px;border-radius:5px}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="eyebrow"><span class="dot"></span>AI-MSL &middot; model-free estimate</span>
+    <h1>How long would AI-MSL take on this change?</h1>
+    <p class="lede">Pick the size of the change. No code, login, or technical setup needed. The numbers are calibrated on real AI-MSL runs and compared with how long a human team actually took on changes of the same size.</p>
+  </header>
+
+  <div class="card">
+    <p class="q">How big is the change?</p>
+    <div class="sizes" id="sizes" role="group" aria-label="Change size">
+      <button class="size" data-size="XS" aria-pressed="false">
+        <span class="tag">XS</span><span class="name">Tiny tweak</span><span class="loc">under 30 lines</span>
+      </button>
+      <button class="size" data-size="S" aria-pressed="true">
+        <span class="tag">S</span><span class="name">Small feature</span><span class="loc">30 to 149 lines</span>
+      </button>
+      <button class="size" data-size="M" aria-pressed="false">
+        <span class="tag">M</span><span class="name">Medium</span><span class="loc">150 to 999 lines</span>
+      </button>
+      <button class="size" data-size="L" aria-pressed="false">
+        <span class="tag">L</span><span class="name">Large change</span><span class="loc">1000 or more lines</span>
+      </button>
+    </div>
+
+    <div class="result">
+      <div class="tile msl">
+        <p class="k">AI-MSL run time</p>
+        <div class="v num"><span id="mslVal">2.0 to 6.2</span> <small>hours</small></div>
+        <p class="u">One clean run, active agent time: requirements, specs, code, QA.</p>
+      </div>
+      <div class="tile">
+        <p class="k">A human team took</p>
+        <div class="v num"><span id="teamVal">23</span> <small>hours</small></div>
+        <p class="u">Median time to land, first commit to merged. Real HyperDX changes.</p>
+      </div>
+    </div>
+
+    <div class="takeaway" id="takeaway"></div>
+  </div>
+
+  <details>
+    <summary>What these numbers are based on</summary>
+    <div class="details-body">
+      <div class="tscroll">
+        <table id="bandsTable">
+          <thead><tr>
+            <th>Size</th><th>Lines of code</th><th>AI-MSL run (h)</th>
+            <th>Team time to land (h, median)</th><th>Real changes measured</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <ul class="caveats">
+        <li>AI-MSL run time is one <b>clean</b> run (no failed retries, which are a fixable platform bug). It is active agent time, not calendar time.</li>
+        <li>The team figure is <b>calendar time to land</b>, from a change's first commit to its merge. It includes code review and idle time, so it is not pure effort hours. The two columns measure different things, so this is not an hours-for-hours speedup claim.</li>
+        <li>Team numbers come from 381 landed HyperDX changes over 3 months (Aug to Nov 2026). AI-MSL ranges are calibrated on 25 measured tasks across finished AI-MSL runs.</li>
+        <li>The M range is interpolated (no medium change measured yet), so it is the least certain. Numbers are provisional and firm up as more runs are measured.</li>
+      </ul>
+    </div>
+  </details>
+
+  <footer>
+    AI-MSL Effort Estimator. Plain arithmetic on measured runs, no AI model. Each size shows its value at its calibration point (15, 67, 387 and 2000 lines); the <a href="report.html">repository report</a> scales the hours smoothly with the lines of each pull request.
+  </footer>
+</div>
+
+<script>
+// Values per size at its calibration point. Keep in sync with report.html (FIXED + ANCHORS); test/ checks it.
+// msl: clean full-run active hours [lo,hi]; team: median calendar hours to land; loc: label; n: real changes measured.
+const BANDS = {
+  XS:{ msl:[1.9,5.5],  team:18, loc:"under 30",     name:"Tiny tweak",   n:82  },
+  S: { msl:[2.0,6.2],  team:23, loc:"30 to 149",    name:"Small feature",n:134 },
+  M: { msl:[2.7,8.7],  team:61, loc:"150 to 999",  name:"Medium",       n:152 },
+  L: { msl:[3.7,12.7], team:71, loc:"1000 or more", name:"Large change", n:13  }
+};
+let size = "S";
+const fmt = ([a,b]) => a.toFixed(1)+" to "+b.toFixed(1);
+
+function render(){
+  const b = BANDS[size];
+  document.getElementById("mslVal").textContent  = fmt(b.msl);
+  document.getElementById("teamVal").textContent = b.team;
+  document.getElementById("takeaway").innerHTML =
+    "A size <b>"+size+"</b> change finishes in <b>a few active hours</b> on AI-MSL, where the human team needed a median of <b>"+
+    b.team+" hours</b> to go from first commit to merged. Runs are unattended and can go in parallel.";
+  document.querySelectorAll("#bandsTable tbody tr").forEach(tr=>
+    tr.setAttribute("data-active", tr.dataset.size===size));
+}
+
+function buildTable(){
+  document.querySelector("#bandsTable tbody").innerHTML = Object.entries(BANDS).map(([s,b])=>
+    '<tr data-size="'+s+'"><td><b>'+s+'</b> '+b.name+'</td><td class="n">'+b.loc+
+    '</td><td class="n">'+fmt(b.msl)+'</td><td class="n">'+b.team+'</td><td class="n">'+b.n+'</td></tr>').join("");
+}
+
+document.getElementById("sizes").addEventListener("click", function(e){
+  var btn = e.target.closest("button"); if(!btn) return;
+  size = btn.dataset.size;
+  document.querySelectorAll("#sizes .size").forEach(function(x){ x.setAttribute("aria-pressed", x===btn); });
+  render();
+});
+
+buildTable(); render();
+</script>
+</body>
+</html>

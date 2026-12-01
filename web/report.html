@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI-MSL Repository Report</title>
+<style>
+  /* Layout: single centered column (max 820px); input bar on top; summary cards; per-PR table below. */
+  /* CloudGeometry brand: orange #ff9900 accent, navy #031328 / #0c2340 / #163456 surfaces. */
+  :root{
+    --bg:#fafafa; --surface:#ffffff; --surface-2:#f5f5f5;
+    --ink:#171717; --muted:#525252; --line:#e5e5e5; --navy:#0c2340;
+    --accent:#c2410c; --accent-solid:#ff9900; --accent-ink:#0c2340;
+    --accent-soft:#fff7ed; --accent-soft-line:#fed7aa;
+    --good:#15803d; --good-soft:#f0fdf4; --warn:#b45309; --warn-soft:#fffbeb;
+    --shadow:0 1px 2px rgba(3,19,40,.05),0 6px 20px rgba(3,19,40,.06);
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --bg:#031328; --surface:#0c2340; --surface-2:#163456;
+      --ink:#ffffff; --muted:#94a3b8; --line:#163456; --navy:#ffffff;
+      --accent:#ff9900; --accent-solid:#ff9900; --accent-ink:#031328;
+      --accent-soft:#163456; --accent-soft-line:#3d6a90;
+      --good:#4ade80; --good-soft:#15291f; --warn:#fbbf24; --warn-soft:#2a2112;
+      --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 26px rgba(0,0,0,.35);
+      color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#031328; --surface:#0c2340; --surface-2:#163456;
+    --ink:#ffffff; --muted:#94a3b8; --line:#163456; --navy:#ffffff;
+    --accent:#ff9900; --accent-solid:#ff9900; --accent-ink:#031328;
+    --accent-soft:#163456; --accent-soft-line:#3d6a90;
+    --good:#4ade80; --good-soft:#15291f; --warn:#fbbf24; --warn-soft:#2a2112;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 26px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.55 "IBM Plex Sans",-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    padding-block:32px 48px;
+    padding-left:max(16px,env(safe-area-inset-left,0px));
+    padding-right:max(16px,env(safe-area-inset-right,0px));
+  }
+  img{max-width:100%}
+  [hidden]{display:none!important}
+  .wrap{max-width:820px;margin:0 auto}
+  .num{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+
+  header{margin-bottom:20px}
+  .brand{display:inline-flex;align-items:center;gap:10px;margin-bottom:16px}
+  .brand svg{width:30px;height:30px;display:block;flex:none}
+  .brand .name{font-size:19px;font-weight:700;letter-spacing:-.01em;color:var(--navy)}
+  h1{font-size:clamp(23px,5vw,29px);line-height:1.15;margin:0 0 8px;font-weight:700;text-wrap:balance;letter-spacing:-.01em}
+  .lede{color:var(--muted);margin:0;font-size:15px;max-width:62ch}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--shadow)}
+  .card + .card{margin-top:16px}
+
+  form{display:grid;gap:14px}
+  .field{display:flex;flex-direction:column;gap:6px}
+  label{font-size:12.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  input{font:inherit;padding:11px 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink);width:100%}
+  input:focus{outline:2px solid var(--accent-solid);outline-offset:1px;border-color:var(--accent-solid)}
+  .seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;align-self:flex-start}
+  .seg button{font:inherit;font-weight:600;padding:9px 22px;border:0;background:var(--surface-2);color:var(--ink);cursor:pointer}
+  .seg button + button{border-left:1.5px solid var(--line)}
+  .seg button[aria-pressed="true"]{background:var(--accent-solid);color:var(--accent-ink)}
+  .seg button:focus-visible{outline:2px solid var(--accent-solid);outline-offset:-2px}
+  .dates{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  button.run{font:inherit;font-weight:700;padding:11px 22px;border:0;border-radius:10px;background:var(--accent-solid);color:var(--accent-ink);cursor:pointer}
+  button.run:disabled{opacity:.55;cursor:default}
+  button.run:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .hint{font-size:12.5px;color:var(--muted)}
+
+  .status{margin-top:4px;font-size:14px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2)}
+  .status.work{border-left:3px solid var(--accent-solid)}
+  .status.warn{border-left:3px solid var(--warn);background:var(--warn-soft)}
+  .status.err{border-left:3px solid #dc2626;background:var(--warn-soft)}
+  .bar{height:6px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:10px}
+  .bar > i{display:block;height:100%;background:var(--accent-solid);width:0;transition:width .2s}
+
+  .sumgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:14px}
+  .metric{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface-2)}
+  .metric.hl{background:var(--accent-soft);border-color:var(--accent-soft-line)}
+  .metric .k{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 6px}
+  .metric.hl .k{color:var(--accent)}
+  .metric .v{font-size:25px;font-weight:700;line-height:1.05;letter-spacing:-.01em}
+
+  .secthead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 10px}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0}
+  button.export{font:inherit;font-size:12.5px;font-weight:600;padding:7px 14px;border:1.5px solid var(--accent-solid);
+    border-radius:8px;background:transparent;color:var(--accent);cursor:pointer;white-space:nowrap}
+  button.export:hover{background:var(--accent-soft)}
+  button.export:focus-visible{outline:2px solid var(--accent-solid);outline-offset:2px}
+
+  .tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px}
+  table{border-collapse:collapse;width:100%;min-width:480px;font-size:13px}
+  thead th{position:sticky;top:0;background:var(--surface);color:var(--muted);font-weight:600;font-size:11.5px;
+    text-transform:uppercase;letter-spacing:.03em;text-align:left;padding:9px 11px;border-bottom:1px solid var(--line)}
+  tbody td{padding:8px 11px;border-bottom:1px solid var(--line);white-space:nowrap}
+  tbody tr:last-child td{border-bottom:0}
+  td.n{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;text-align:right}
+  td.title{white-space:normal;min-width:220px;max-width:360px}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .pill{display:inline-block;font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;
+    padding:1px 7px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line)}
+  .breakdown{width:auto;min-width:0}
+  .breakdown td,.breakdown th{white-space:nowrap}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="brand">
+      <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M22.9414 13.6185C22.7909 12.0248 22.9414 10.2623 22.5086 8.74363C21.6996 5.8937 18.708 4 15.7917 4C12.9319 4 10.2978 5.81871 9.20651 8.51864C8.98074 9.17487 9.056 10.4123 9.43229 10.6373C10.5236 11.3686 10.8246 10.4123 11.2573 9.47486C11.6901 8.0874 12.8002 7.07492 14.0984 6.56869C15.4154 6.06245 16.9394 6.21245 18.1812 6.86868C19.423 7.52491 20.3073 8.68738 20.6648 10.0749C20.9658 11.3873 20.74 12.8498 19.931 14.0123C18.2565 16.5622 15.1144 16.9184 12.5556 15.0247C11.4643 14.1435 10.2978 13.4873 9.056 12.981C7.23095 12.4748 5.33065 12.681 3.65612 13.5623C2.05686 14.406 0.890335 15.9435 0.363518 17.6872C-0.878264 21.3996 1.17256 25.337 4.82265 26.5744C8.47273 27.8869 12.4991 26.0682 13.8162 22.4308C14.0419 21.8496 13.9667 20.7621 13.5904 20.4621C12.3486 19.5809 12.1981 20.6871 11.8406 21.5496C11.4079 22.937 10.2978 24.0245 8.99955 24.5307C7.60725 25.037 6.1585 24.887 4.91672 24.1745C3.59968 23.5933 2.71538 22.4308 2.3579 21.0433C2.00041 19.7309 2.28264 18.2684 3.01642 17.1059C4.7662 14.556 7.90829 14.1247 10.4671 16.0935C15.4342 19.8059 19.2348 19.0746 22.6027 13.8435C22.6592 13.6748 22.8661 13.6748 22.9414 13.6185ZM22.9414 13.6185C23.2989 14.4247 24.1079 14.931 24.9169 14.781C27.3252 14.781 29.3761 16.5247 29.7336 18.8496C30.091 21.0246 28.9998 23.2183 27.0242 24.1558C24.9734 25.0932 22.6403 24.662 21.0975 23.0683C20.74 22.712 20.2132 22.412 19.7805 22.1871C19.3477 23.0683 18.614 23.7245 19.7052 24.737C21.756 26.7807 24.8229 27.3619 27.5322 26.3307C30.3168 25.1682 32.1419 22.3933 31.9913 19.3371C31.8596 16.3747 29.8088 13.7498 26.9678 12.8873C25.5755 12.306 23.9762 12.5873 22.9414 13.6185Z" fill="#F89900"/>
+      </svg>
+      <span class="name">CloudGeometry</span>
+    </span>
+    <h1>How long would AI-MSL take on this repository?</h1>
+    <p class="lede">Paste a link to a GitHub repository and a date range. The tool reads the pull requests merged in that window straight from GitHub and estimates how long each one would take as a clean AI-MSL run. Real PRs, computed live. No stored data.</p>
+  </header>
+
+  <div class="card">
+    <form id="form">
+      <div class="field">
+        <label for="repo">GitHub repository link</label>
+        <input id="repo" type="text" value="https://github.com/hyperdxio/hyperdx" placeholder="https://github.com/owner/repo" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="dates">
+        <div class="field"><label for="from">From</label><input id="from" type="date"></div>
+        <div class="field"><label for="to">To</label><input id="to" type="date"></div>
+      </div>
+      <div class="field">
+        <label>Repository visibility</label>
+        <div class="seg" id="vis" role="radiogroup" aria-label="Repository visibility">
+          <button type="button" data-vis="public" aria-pressed="true">Public</button>
+          <button type="button" data-vis="private" aria-pressed="false">Private</button>
+        </div>
+      </div>
+      <div class="field" id="tokField">
+        <label for="tok" id="tokLabel">Read-only GitHub token (optional)</label>
+        <input id="tok" type="password" placeholder="github_pat_... or ghp_..." autocomplete="off" spellcheck="false">
+        <span class="hint" id="tokHint">Optional for a public repo, but without a token GitHub allows ~60 lookups/hour, so the report covers at most about 55 pull requests. Paste a fine-grained token with read-only access to Contents and Pull requests to lift the limit. Used only for api.github.com from your browser, never stored.</span>
+      </div>
+      <div class="actions">
+        <button class="run" id="run" type="submit">Run estimate</button>
+      </div>
+    </form>
+    <div class="status" id="status" hidden></div>
+  </div>
+
+  <div class="card" id="report" hidden>
+    <div class="sumgrid" id="sumgrid"></div>
+    <div class="secthead"><h2>By change size</h2></div>
+    <div class="tscroll" style="display:inline-block;max-width:100%">
+      <table class="breakdown" id="breakdown">
+        <thead><tr><th>Size</th><th>PRs</th><th>AI-MSL hours</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="secthead">
+      <h2 id="tasksHead">Pull requests</h2>
+      <button class="export" id="export" type="button">Export table (CSV)</button>
+    </div>
+    <div class="tscroll" style="max-height:460px;overflow-y:auto">
+      <table id="tasks">
+        <thead><tr>
+          <th>PR date</th><th>PR</th><th>Size</th><th>Lines</th>
+          <th>AI-MSL (h)</th><th>Title</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---- Estimate model (calculator.html shows the same values at the calibration points; test/ checks both) ----
+// Hours grow smoothly with the lines of a pull request: implementation hours are
+// linear in ln(lines) between one anchor per size band (at the log-midpoint of its
+// line range), where they equal the calibrated band. No jumps at 30, 150 and 1000
+// lines. Above the last anchor the L value holds and the PR is flagged as outside
+// calibration: nothing that large was measured, so nothing is extrapolated.
+var FIXED = [1.7, 4.7];                       // requirements + specs + QA, hours
+var ANCHORS = [[15,0.2,0.8],[67,0.3,1.5],[387,1.0,4.0],[2000,2.0,8.0]];  // [lines, impl min h, impl max h]
+var NAMES = { XS:"Tiny tweak", S:"Small feature", M:"Medium", L:"Large change" };
+function tshirt(loc){ if(loc<30) return "XS"; if(loc<150) return "S"; if(loc<1000) return "M"; return "L"; }
+function implHours(loc){
+  var first=ANCHORS[0], last=ANCHORS[ANCHORS.length-1];
+  if(loc<=first[0]) return { h:[first[1],first[2]], outside:false };
+  if(loc>=last[0]) return { h:[last[1],last[2]], outside:loc>last[0] };
+  for(var i=0;i<ANCHORS.length-1;i++){
+    var a=ANCHORS[i], b=ANCHORS[i+1];
+    if(loc<=b[0]){
+      var t=Math.log(loc/a[0])/Math.log(b[0]/a[0]);
+      return { h:[a[1]+t*(b[1]-a[1]), a[2]+t*(b[2]-a[2])], outside:false };
+    }
+  }
+}
+function round1(x){ return Number(x.toFixed(1)); }
+function runHours(loc){ var r=implHours(loc); return { h:[round1(FIXED[0]+r.h[0]), round1(FIXED[1]+r.h[1])], outside:r.outside }; }
+
+// Safety ceiling for the GraphQL path (keeps a pathological pull bounded; a demo window is far below this).
+var GQL_CAP = 2000;
+
+// ---- tiny DOM helpers ----
+var $ = function(id){ return document.getElementById(id); };
+function setStatus(kind, html){ var s=$("status"); s.hidden=false; s.className="status "+kind; s.innerHTML=html; }
+function fmtBand(b){ return b[0].toFixed(1)+" to "+b[1].toFixed(1); }
+
+// ---- defaults: last 14 days ----
+(function(){
+  var to=new Date(), from=new Date(Date.now()-14*864e5);
+  $("to").value = to.toISOString().slice(0,10);
+  $("from").value = from.toISOString().slice(0,10);
+})();
+
+// ---- public / private choice: token required for private, optional for public ----
+var mode="public";
+$("vis").addEventListener("click", function(e){
+  var b=e.target.closest("button"); if(!b) return;
+  mode=b.dataset.vis;
+  Array.prototype.forEach.call($("vis").children, function(x){ x.setAttribute("aria-pressed", x===b); });
+  if(mode==="private"){
+    $("tokLabel").textContent="Read-only GitHub token (required)";
+    $("tokHint").textContent="Private repo: a read-only token is required. Give it read access to Contents and Pull requests. Used only for api.github.com from your browser, never stored.";
+  } else {
+    $("tokLabel").textContent="Read-only GitHub token (optional)";
+    $("tokHint").textContent="Optional for a public repo, but without a token GitHub allows ~60 lookups/hour, so the report covers at most about 55 pull requests. Paste a fine-grained token with read-only access to Contents and Pull requests to lift the limit. Used only for api.github.com from your browser, never stored.";
+  }
+});
+
+function parseRepo(v){
+  v=(v||"").trim().replace(/\.git$/,"");
+  var m=v.match(/github\.com\/([^\/\s]+)\/([^\/\s?#]+)/i) || v.match(/^([^\/\s]+)\/([^\/\s]+)$/);
+  return m ? { owner:m[1], repo:m[2] } : null;
+}
+
+// ---- REST helpers (no-token path) ----
+function gh(url, token){
+  var h={ "Accept":"application/vnd.github+json" };
+  if(token) h["Authorization"]="Bearer "+token;
+  return fetch(url,{headers:h}).then(function(r){
+    var rem=r.headers.get("x-ratelimit-remaining");
+    if(r.status===403 || r.status===429){
+      return r.json().catch(function(){return{};}).then(function(j){
+        var e=new Error(j.message||"GitHub rate limit reached"); e.rate=(rem==="0"); e.status=403; throw e;
+      });
+    }
+    if(r.status===404){ var e=new Error("Repository not found. For a private repository choose Private and use a token with read access to it."); e.status=404; throw e; }
+    if(!r.ok){ var e2=new Error("GitHub returned "+r.status); e2.status=r.status; throw e2; }
+    return r.json().then(function(j){ return { json:j, remaining:rem }; });
+  });
+}
+
+// Follow GitHub's redirect so a renamed/moved repo (e.g. an acquisition) resolves to its canonical owner/name.
+function resolveRepo(owner, repo, token){
+  return gh("https://api.github.com/repos/"+owner+"/"+repo, token).then(function(res){
+    var j=res.json;
+    return { owner:(j.owner&&j.owner.login)||owner, repo:j.name||repo };
+  });
+}
+
+function searchMergedPRs(owner, repo, from, to, token){
+  var q = encodeURIComponent("repo:"+owner+"/"+repo+" type:pr is:merged merged:"+from+".."+to);
+  var items=[], total=0;
+  function page(p){
+    return gh("https://api.github.com/search/issues?q="+q+"&per_page=100&sort=created&order=desc&page="+p, token)
+      .then(function(res){
+        total=res.json.total_count;
+        items=items.concat(res.json.items||[]);
+        if(items.length<total && p<10 && (res.json.items||[]).length===100) return page(p+1);
+        return { items:items, total:total };
+      });
+  }
+  return page(1);
+}
+
+function sizePR(owner, repo, n, token){
+  return gh("https://api.github.com/repos/"+owner+"/"+repo+"/pulls/"+n, token).then(function(res){
+    var p=res.json;
+    var d = p.merged_at || p.updated_at || "";   // PR date = accepted (merged), else last updated
+    return { pr:n, title:p.title, url:p.html_url, loc:p.additions||0, date:d.slice(0,10) };
+  });
+}
+
+// ---- GraphQL path (token present): 100 PRs with sizes per request ----
+var GQL_QUERY =
+  "query($q:String!,$cursor:String){"+
+  "  rateLimit{ remaining }"+
+  "  search(query:$q, type:ISSUE, first:100, after:$cursor){"+
+  "    issueCount pageInfo{ hasNextPage endCursor }"+
+  "    nodes{ ... on PullRequest{ number title url additions mergedAt updatedAt } }"+
+  "  }"+
+  "}";
+
+function ghGraphQL(q, cursor, token){
+  return fetch("https://api.github.com/graphql",{
+    method:"POST",
+    headers:{ "Authorization":"Bearer "+token, "Content-Type":"application/json", "Accept":"application/vnd.github+json" },
+    body: JSON.stringify({ query:GQL_QUERY, variables:{ q:q, cursor:cursor||null } })
+  }).then(function(r){
+    if(r.status===401){ var e=new Error("GitHub rejected the token (401). Give it read access to Contents and Pull requests."); e.status=401; throw e; }
+    if(!r.ok){ var e2=new Error("GitHub GraphQL returned "+r.status); e2.status=r.status; throw e2; }
+    return r.json();
+  }).then(function(j){
+    if(j.errors && j.errors.length){
+      var m=j.errors[0].message||"GraphQL error";
+      var e=new Error(m); if(/rate limit/i.test(m)) e.rate=true; throw e;
+    }
+    return j.data;
+  });
+}
+
+// date helpers over "YYYY-MM-DD" (UTC)
+function midDate(f,t){
+  var a=Date.parse(f+"T00:00:00Z"), b=Date.parse(t+"T00:00:00Z");
+  if(!(b>a)) return null;
+  return new Date(a+Math.floor((b-a)/2)).toISOString().slice(0,10);
+}
+function addDay(d){ return new Date(Date.parse(d+"T00:00:00Z")+864e5).toISOString().slice(0,10); }
+
+// Fetch every merged PR in [from,to]; split the date range when a slice exceeds GitHub's 1000-result search cap.
+function graphqlRun(owner, repo, from, to, token){
+  var base="repo:"+owner+"/"+repo+" is:pr is:merged";
+  var rows=[], grandTotal=0, capped=false;
+
+  function push(nodes){
+    for(var i=0;i<nodes.length;i++){
+      if(rows.length>=GQL_CAP){ capped=true; return; }
+      var n=nodes[i]; if(!n || n.number==null) continue;
+      rows.push({ pr:n.number, title:n.title, url:n.url, loc:n.additions||0,
+        date:(n.mergedAt||n.updatedAt||"").slice(0,10) });
+    }
+  }
+  function progress(){
+    setStatus("work","Loading pull requests via GraphQL &mdash; <b>"+rows.length+"</b> so far"+
+      (grandTotal?(" of "+grandTotal):"")+' ...<div class="bar"><i id="pbar"></i></div>');
+    var pb=$("pbar"); if(pb && grandTotal) pb.style.width=Math.min(100,Math.round(rows.length/grandTotal*100))+"%";
+  }
+
+  function pageAll(q, firstData){
+    push(firstData.search.nodes); progress();
+    function step(data){
+      push(data.search.nodes); progress();
+      if(!capped && data.search.pageInfo.hasNextPage)
+        return ghGraphQL(q, data.search.pageInfo.endCursor, token).then(step);
+    }
+    if(!capped && firstData.search.pageInfo.hasNextPage)
+      return ghGraphQL(q, firstData.search.pageInfo.endCursor, token).then(step);
+    return Promise.resolve();
+  }
+
+  function range(f,t,isRoot){
+    if(capped) return Promise.resolve();
+    var q=base+" merged:"+f+".."+t;
+    return ghGraphQL(q, null, token).then(function(data){
+      if(isRoot){ grandTotal=data.search.issueCount; progress(); }
+      if(data.search.issueCount>1000){
+        var mid=midDate(f,t);
+        if(mid==null || mid===t) return pageAll(q, data);   // single-day slice >1000: take the first 1000
+        return range(f,mid,false).then(function(){ return range(addDay(mid),t,false); });
+      }
+      return pageAll(q, data);
+    });
+  }
+
+  return range(from,to,true).then(function(){
+    var seen={}, out=[];
+    rows.forEach(function(r){ if(!seen[r.pr]){ seen[r.pr]=1; out.push(r); } });
+    return { rows:out, total:Math.max(grandTotal,out.length), partial:(capped || out.length<grandTotal) };
+  });
+}
+
+// hold the last result so Export can read it
+var lastRows=[], lastMeta={owner:"",repo:"",from:"",to:""};
+
+var busy=false;
+$("form").addEventListener("submit", function(e){
+  e.preventDefault();
+  if(busy) return;
+  var rp=parseRepo($("repo").value);
+  if(!rp){ setStatus("err","Enter a GitHub repository link, for example <b>https://github.com/owner/repo</b>."); return; }
+  var from=$("from").value, to=$("to").value;
+  var token = $("tok").value.trim();
+  if(mode==="private" && !token){ setStatus("err","A private repository needs a read-only GitHub token. Paste one above, or switch to Public."); return; }
+  if(!from||!to){ setStatus("err","Pick both dates."); return; }
+  if(from>to){ setStatus("err","The From date is after the To date."); return; }
+
+  busy=true; $("run").disabled=true; $("report").hidden=true;
+  setStatus("work","Resolving "+rp.owner+"/"+rp.repo+" ...");
+
+  resolveRepo(rp.owner, rp.repo, token).then(function(canon){
+    var renamed = (canon.owner.toLowerCase()!==rp.owner.toLowerCase() || canon.repo.toLowerCase()!==rp.repo.toLowerCase());
+    rp = canon;
+
+    // With a token: GraphQL (fast, pages of 100). Without: REST (no-token, ~55 cap).
+    if(token){
+      setStatus("work","Looking up pull requests in "+canon.owner+"/"+canon.repo+(renamed?" (redirected from the name you entered)":"")+" via GraphQL ...");
+      return graphqlRun(canon.owner, canon.repo, from, to, token).then(function(r){
+        if(!r.rows.length){ setStatus("warn","No merged pull requests in that window for "+canon.owner+"/"+canon.repo+"."); throw "done"; }
+        finish(r.rows, r.total, r.partial, false, canon, from, to);
+      });
+    }
+
+    setStatus("work","Looking up pull requests in "+canon.owner+"/"+canon.repo+(renamed?" (redirected from the name you entered)":"")+" ...");
+    return searchMergedPRs(canon.owner, canon.repo, from, to, token).then(function(found){
+      var list=found.items, total=found.total;
+      if(total===0){ setStatus("warn","No merged pull requests in that window for "+rp.owner+"/"+rp.repo+"."); throw "done"; }
+      var cap=55, partial=total>cap;
+      var take=list.slice(0, Math.min(list.length, cap));
+      setStatus("work","Found <b>"+total+"</b> pull requests."+'<div class="bar"><i id="pbar"></i></div>');
+      var rows=[], i=0;
+      function nextPR(){
+        if(i>=take.length) return finish(rows, total, partial, false, rp, from, to);
+        var it=take[i];
+        return sizePR(rp.owner, rp.repo, it.number, token).then(function(row){
+          rows.push(row); i++;
+          var pb=$("pbar"); if(pb) pb.style.width=Math.round(i/take.length*100)+"%";
+          return nextPR();
+        }).catch(function(err){
+          if(err && err.rate) return finish(rows, total, true, true, rp, from, to);
+          throw err;
+        });
+      }
+      return nextPR();
+    });
+  }).catch(function(err){
+    if(err==="done"){ busy=false; $("run").disabled=false; return; }
+    var msg = err && err.message ? err.message : "Something went wrong talking to GitHub.";
+    if(err && err.status===403 && err.rate) msg="GitHub's no-token limit (about 60/hour) is used up. Wait an hour, use a shorter window, or add a token above.";
+    setStatus("err", msg);
+    busy=false; $("run").disabled=false;
+  });
+});
+
+function finish(rows, total, partial, hitLimit, rp, from, to){
+  busy=false; $("run").disabled=false;
+  if(!rows.length){ setStatus("warn","Could not size any pull requests."); return; }
+
+  var bySize={ XS:[], S:[], M:[], L:[] };
+  rows.forEach(function(r){ var e=runHours(r.loc); r.size=tshirt(r.loc); r.hours=e.h; r.outside=e.outside; bySize[r.size].push(r); });
+  var sum=function(g,i){ return g.reduce(function(acc,r){ return acc+r.hours[i]; },0); };
+  var lo=sum(rows,0), hi=sum(rows,1);
+  var outside=rows.filter(function(r){ return r.outside; }).length;
+
+  var note = partial
+    ? '<span style="color:var(--warn)">Partial: '+rows.length+' of '+total+' pull requests'+(hitLimit?" (rate limit reached)":"")+'. Add a token or shorten the window for the full report.</span>'
+    : "Complete: all "+rows.length+" pull requests in the window.";
+  if(outside) note += "<br>"+outside+" pull request"+(outside>1?"s are":" is")+" over 2,000 lines, past the largest measured change (marked *). "+
+    (outside>1?"Their":"Its")+" hours are held at the 2,000-line value and may be low.";
+  setStatus(partial?"warn":"work", note);
+
+  // summary cards (2): PRs + AI-MSL hours
+  $("sumgrid").innerHTML =
+    card("hl","Pull requests", rows.length) +
+    card("hl","AI-MSL hours", Math.round(lo)+" to "+Math.round(hi));
+
+  // breakdown: Size | PRs | AI-MSL hours (bucket total)
+  document.querySelector("#breakdown tbody").innerHTML = ["XS","S","M","L"].map(function(s){
+    var g=bySize[s]; if(!g.length) return "";
+    return "<tr><td><span class='pill'>"+s+"</span> "+NAMES[s]+"</td><td class='n'>"+g.length+
+      "</td><td class='n'>"+Math.round(sum(g,0))+" to "+Math.round(sum(g,1))+"</td></tr>";
+  }).join("");
+
+  // per-PR table
+  rows.sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:b.pr-a.pr; });
+  $("tasksHead").textContent="Pull requests ("+rows.length+")";
+  document.querySelector("#tasks tbody").innerHTML = rows.map(function(r){
+    return "<tr><td class='n'>"+r.date+"</td>"+
+      "<td><a href='"+r.url+"' target='_blank' rel='noopener'>#"+r.pr+"</a></td>"+
+      "<td><span class='pill'>"+r.size+"</span></td>"+
+      "<td class='n'>"+r.loc+"</td>"+
+      "<td class='n'>"+fmtBand(r.hours)+(r.outside?" *":"")+"</td>"+
+      "<td class='title'>"+escapeHtml(r.title)+"</td></tr>";
+  }).join("");
+
+  lastRows=rows; lastMeta={owner:rp.owner,repo:rp.repo,from:from,to:to};
+  $("report").hidden=false;
+}
+
+function card(cls,k,v){ return "<div class='metric "+cls+"'><p class='k'>"+k+"</p><div class='v num'>"+v+"</div></div>"; }
+function escapeHtml(s){ return (s||"").replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+// ---- Export table to CSV ----
+function csvCell(s){ s=String(s==null?"":s); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }
+$("export").addEventListener("click", function(){
+  if(!lastRows.length) return;
+  var head=["PR date","PR number","PR URL","Size","Lines","AI-MSL hours (low)","AI-MSL hours (high)","Over 2000 lines","Title"];
+  var lines=[head.map(csvCell).join(",")];
+  lastRows.forEach(function(r){
+    lines.push([r.date,r.pr,r.url,r.size,r.loc,r.hours[0],r.hours[1],r.outside?"yes":"",r.title].map(csvCell).join(","));
+  });
+  var blob=new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement("a");
+  a.href=url;
+  a.download="prs-"+lastMeta.owner+"-"+lastMeta.repo+"-"+lastMeta.from+"_"+lastMeta.to+".csv";
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(url);
+});
+</script>
+</body>
+</html>
