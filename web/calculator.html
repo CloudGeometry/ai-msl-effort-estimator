@@ -115,18 +115,19 @@
 
   <div class="card">
     <p class="q">How big is the change?</p>
+    <p class="lede" style="margin:-6px 0 14px;font-size:14px">A change is one merged pull request: a new feature, a change to how something works, or a bug fix.</p>
     <div class="sizes" id="sizes" role="group" aria-label="Change size">
-      <button class="size" data-size="XS" aria-pressed="false">
-        <span class="tag">XS</span><span class="name">Tiny tweak</span><span class="loc">under 30 lines</span>
+      <button class="size" data-size="S" aria-pressed="false">
+        <span class="tag">S</span><span class="name">Small</span><span class="loc">under 30 lines</span>
       </button>
-      <button class="size" data-size="S" aria-pressed="true">
-        <span class="tag">S</span><span class="name">Small feature</span><span class="loc">30 to 149 lines</span>
-      </button>
-      <button class="size" data-size="M" aria-pressed="false">
-        <span class="tag">M</span><span class="name">Medium</span><span class="loc">150 to 999 lines</span>
+      <button class="size" data-size="M" aria-pressed="true">
+        <span class="tag">M</span><span class="name">Medium</span><span class="loc">30 to 149 lines</span>
       </button>
       <button class="size" data-size="L" aria-pressed="false">
-        <span class="tag">L</span><span class="name">Large change</span><span class="loc">1000 or more lines</span>
+        <span class="tag">L</span><span class="name">Large</span><span class="loc">150 to 999 lines</span>
+      </button>
+      <button class="size" data-size="XL" aria-pressed="false">
+        <span class="tag">XL</span><span class="name">Extra large</span><span class="loc">1000 or more lines</span>
       </button>
     </div>
 
@@ -162,7 +163,7 @@
         <li>AI-MSL run time is one <b>clean</b> run (no failed retries, which are a fixable platform bug). It is active agent time, not calendar time.</li>
         <li>The team figure is <b>calendar time to land</b>, from a change's first commit to its merge. It includes code review and idle time, so it is not pure effort hours. The two columns measure different things, so this is not an hours-for-hours speedup claim.</li>
         <li>Team numbers come from 381 landed HyperDX changes over 3 months (Aug to Nov 2026). AI-MSL ranges are calibrated on 25 measured tasks across finished AI-MSL runs.</li>
-        <li>The M range is interpolated (no medium change measured yet), so it is the least certain. Numbers are provisional and firm up as more runs are measured.</li>
+        <li>The L range (150 to 999 lines) is interpolated (no change of that size measured yet), so it is the least certain. Numbers are provisional and firm up as more runs are measured.</li>
       </ul>
     </div>
   </details>
@@ -176,12 +177,12 @@
 // Values per size at its calibration point. Keep in sync with report.html (FIXED + ANCHORS); test/ checks it.
 // msl: clean full-run active hours [lo,hi]; team: median calendar hours to land; loc: label; n: real changes measured.
 const BANDS = {
-  XS:{ msl:[1.9,5.5],  team:18, loc:"under 30",     name:"Tiny tweak",   n:82  },
-  S: { msl:[2.0,6.2],  team:23, loc:"30 to 149",    name:"Small feature",n:134 },
-  M: { msl:[2.7,8.7],  team:61, loc:"150 to 999",  name:"Medium",       n:152 },
-  L: { msl:[3.7,12.7], team:71, loc:"1000 or more", name:"Large change", n:13  }
+  S: { msl:[1.9,5.5],  team:18, loc:"under 30",     name:"Small",        n:82  },
+  M: { msl:[2.0,6.2],  team:23, loc:"30 to 149",    name:"Medium",       n:134 },
+  L: { msl:[2.7,8.7],  team:61, loc:"150 to 999",  name:"Large",        n:152 },
+  XL:{ msl:[3.7,12.7], team:71, loc:"1000 or more", name:"Extra large",  n:13  }
 };
-let size = "S";
+let size = "M";
 const fmt = ([a,b]) => a.toFixed(1)+" to "+b.toFixed(1);
 
 function render(){

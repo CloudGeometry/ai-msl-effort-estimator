@@ -15,6 +15,9 @@ const ctx = {};
 vm.createContext(ctx);
 vm.runInContext(between(report, "var FIXED", "// Safety ceiling"), ctx);
 vm.runInContext(between(report, "function parseRepo", "function gh("), ctx);
+vm.runInContext(between(report, "function periodDates", "// ---- public / private"), ctx);
+vm.runInContext(between(report, "// ---- Partial or failed read", "function showFailure"), ctx);
+vm.runInContext("var GQL_CAP=2000; function escapeHtml(s){return s;}", ctx);
 const { runHours, tshirt, parseRepo, ANCHORS, FIXED } = ctx;
 const full = (n) => Array.from(runHours(n).h);
 
@@ -55,7 +58,40 @@ test("over 2000 lines the hours hold and the PR is flagged", () => {
 });
 
 test("size borders", () => {
-  assert.deepEqual([0, 29, 30, 149, 150, 999, 1000].map(tshirt), ["XS", "XS", "S", "S", "M", "M", "L"]);
+  assert.deepEqual([0, 29, 30, 149, 150, 999, 1000].map(tshirt), ["S", "S", "M", "M", "L", "L", "XL"]);
+});
+
+test("periods are the last 1, 3 and 6 months up to today", () => {
+  const now = new Date("2026-12-04T10:00:00Z");
+  assert.deepEqual(Array.from(ctx.periodDates(1, now)), ["2026-11-04", "2026-12-04"]);
+  assert.deepEqual(Array.from(ctx.periodDates(3, now)), ["2026-09-04", "2026-12-04"]);
+  assert.deepEqual(Array.from(ctx.periodDates(6, now)), ["2026-06-04", "2026-12-04"]);
+  assert.deepEqual(Array.from(ctx.periodDates(3, new Date("2026-05-31T00:00:00Z"))), ["2026-02-28", "2026-05-31"]);
+  assert.deepEqual([...report.matchAll(/data-months="(\d+)"/g)].map((m) => m[1]), ["1", "3", "6"]);
+});
+
+test("a partial or failed read gives no hours", () => {
+  const fin = between(report, "function finish(", "function partialFailure");
+  assert.match(fin, /if\(partial \|\| rows\.length<total\)\{ showFailure\(/);
+  assert.ok(fin.indexOf("showFailure(") < fin.indexOf("runHours("), "failure is checked before any hours are computed");
+  assert.doesNotMatch(fin, /Partial:/);
+  assert.match(report, /\}\)\.catch\(function\(err\)\{\s*if\(err==="done"\)[^\n]*\n\s*showFailure\(errorFailure\(/);
+  const show = between(report, "function showFailure", "function card(");
+  assert.match(show, /lastRows=\[\]; \$\("report"\)\.hidden=true;/);
+  assert.match(show, /How to add a read-only GitHub token/);
+});
+
+test("failure messages name what went wrong", () => {
+  assert.match(ctx.partialFailure(30, 120, true, false).title, /without a token is used up/);
+  assert.match(ctx.partialFailure(0, 120, false, false).title, /120 pull requests: too many to read without a token/);
+  assert.match(ctx.partialFailure(2000, 2500, false, true).title, /more than 2,000/);
+  assert.match(ctx.errorFailure({ status: 404 }, false).title, /not found/);
+  assert.match(ctx.errorFailure({ status: 401 }, true).title, /did not accept the token/);
+  assert.match(ctx.errorFailure({ name: "TypeError" }, false).title, /Could not reach GitHub/);
+});
+
+test("no run-it-yourself link in this tool", () => {
+  assert.doesNotMatch(report, /TOOL_URL|run it yourself/i);
 });
 
 test("repository link parsing", () => {
@@ -70,7 +106,7 @@ test("repository link parsing", () => {
 test("calculator shows the report's values at the calibration points", () => {
   const m = calc.match(/const BANDS = (\{[\s\S]*?\n\});/);
   const bands = vm.runInNewContext("(" + m[1] + ")");
-  const point = { XS: 15, S: 67, M: 387, L: 2000 };
+  const point = { S: 15, M: 67, L: 387, XL: 2000 };
   for (const [size, n] of Object.entries(point)) {
     assert.deepEqual(Array.from(bands[size].msl), full(n), size);
     assert.equal(bands[size].name, ctx.NAMES[size], `${size} name`);

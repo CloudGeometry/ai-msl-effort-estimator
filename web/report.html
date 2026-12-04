@@ -69,7 +69,8 @@
   .seg button + button{border-left:1.5px solid var(--line)}
   .seg button[aria-pressed="true"]{background:var(--accent-solid);color:var(--accent-ink)}
   .seg button:focus-visible{outline:2px solid var(--accent-solid);outline-offset:-2px}
-  .dates{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  #period button{white-space:nowrap}
+  @media(max-width:480px){#period button{padding:9px 14px}}
   .actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
   button.run{font:inherit;font-weight:700;padding:11px 22px;border:0;border-radius:10px;background:var(--accent-solid);color:var(--accent-ink);cursor:pointer}
   button.run:disabled{opacity:.55;cursor:default}
@@ -80,6 +81,9 @@
   .status.work{border-left:3px solid var(--accent-solid)}
   .status.warn{border-left:3px solid var(--warn);background:var(--warn-soft)}
   .status.err{border-left:3px solid #dc2626;background:var(--warn-soft)}
+  .status ol{margin:6px 0 10px;padding-left:20px}
+  .status ol li{margin-bottom:3px}
+  .status .why{margin:4px 0 12px}
   .bar{height:6px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:10px}
   .bar > i{display:block;height:100%;background:var(--accent-solid);width:0;transition:width .2s}
 
@@ -126,7 +130,7 @@
       <span class="name">CloudGeometry</span>
     </span>
     <h1>How long would AI-MSL take on this repository?</h1>
-    <p class="lede">Paste a link to a GitHub repository and a date range. The tool reads the pull requests merged in that window straight from GitHub and estimates how long each one would take as a clean AI-MSL run. Real PRs, computed live. No stored data.</p>
+    <p class="lede">Paste a link to a GitHub repository and pick a period. The tool reads the pull requests merged in that period straight from GitHub and estimates how long each one would take as a clean AI-MSL run. Real PRs, computed live. No stored data.</p>
   </header>
 
   <div class="card">
@@ -135,9 +139,14 @@
         <label for="repo">GitHub repository link</label>
         <input id="repo" type="text" value="https://github.com/hyperdxio/hyperdx" placeholder="https://github.com/owner/repo" autocomplete="off" spellcheck="false">
       </div>
-      <div class="dates">
-        <div class="field"><label for="from">From</label><input id="from" type="date"></div>
-        <div class="field"><label for="to">To</label><input id="to" type="date"></div>
+      <div class="field">
+        <label>Period</label>
+        <div class="seg" id="period" role="radiogroup" aria-label="Period">
+          <button type="button" data-months="1" aria-pressed="true">1 month</button>
+          <button type="button" data-months="3" aria-pressed="false">3 months</button>
+          <button type="button" data-months="6" aria-pressed="false">6 months</button>
+        </div>
+        <span class="hint">Pull requests merged in the last 1, 3 or 6 months, up to today.</span>
       </div>
       <div class="field">
         <label>Repository visibility</label>
@@ -149,7 +158,7 @@
       <div class="field" id="tokField">
         <label for="tok" id="tokLabel">Read-only GitHub token (optional)</label>
         <input id="tok" type="password" placeholder="github_pat_... or ghp_..." autocomplete="off" spellcheck="false">
-        <span class="hint" id="tokHint">Optional for a public repo, but without a token GitHub allows ~60 lookups/hour, so the report covers at most about 55 pull requests. Paste a fine-grained token with read-only access to Contents and Pull requests to lift the limit. Used only for api.github.com from your browser, never stored.</span>
+        <span class="hint" id="tokHint">Optional for a public repo, but without a token GitHub allows ~60 lookups/hour, so a period with more than about 55 pull requests cannot be read without one and shows no estimate. Paste a fine-grained token with read-only access to Contents and Pull requests to lift the limit. Used only for api.github.com from your browser, never stored.</span>
       </div>
       <div class="actions">
         <button class="run" id="run" type="submit">Run estimate</button>
@@ -161,6 +170,7 @@
   <div class="card" id="report" hidden>
     <div class="sumgrid" id="sumgrid"></div>
     <div class="secthead"><h2>By change size</h2></div>
+    <p class="hint" style="margin:-4px 0 10px">A change is one merged pull request: a new feature, a change to how something works, or a bug fix. Sizes by lines added: S under 30, M 30 to 149, L 150 to 999, XL 1000 or more.</p>
     <div class="tscroll" style="display:inline-block;max-width:100%">
       <table class="breakdown" id="breakdown">
         <thead><tr><th>Size</th><th>PRs</th><th>AI-MSL hours</th></tr></thead>
@@ -188,12 +198,13 @@
 // Hours grow smoothly with the lines of a pull request: implementation hours are
 // linear in ln(lines) between one anchor per size band (at the log-midpoint of its
 // line range), where they equal the calibrated band. No jumps at 30, 150 and 1000
-// lines. Above the last anchor the L value holds and the PR is flagged as outside
+// lines. Above the last anchor the XL value holds and the PR is flagged as outside
 // calibration: nothing that large was measured, so nothing is extrapolated.
 var FIXED = [1.7, 4.7];                       // requirements + specs + QA, hours
 var ANCHORS = [[15,0.2,0.8],[67,0.3,1.5],[387,1.0,4.0],[2000,2.0,8.0]];  // [lines, impl min h, impl max h]
-var NAMES = { XS:"Tiny tweak", S:"Small feature", M:"Medium", L:"Large change" };
-function tshirt(loc){ if(loc<30) return "XS"; if(loc<150) return "S"; if(loc<1000) return "M"; return "L"; }
+// Size names S, M, L, XL (renamed from XS, S, M, L; same line borders and hours).
+var NAMES = { S:"Small", M:"Medium", L:"Large", XL:"Extra large" };
+function tshirt(loc){ if(loc<30) return "S"; if(loc<150) return "M"; if(loc<1000) return "L"; return "XL"; }
 function implHours(loc){
   var first=ANCHORS[0], last=ANCHORS[ANCHORS.length-1];
   if(loc<=first[0]) return { h:[first[1],first[2]], outside:false };
@@ -217,12 +228,21 @@ var $ = function(id){ return document.getElementById(id); };
 function setStatus(kind, html){ var s=$("status"); s.hidden=false; s.className="status "+kind; s.innerHTML=html; }
 function fmtBand(b){ return b[0].toFixed(1)+" to "+b[1].toFixed(1); }
 
-// ---- defaults: last 14 days ----
-(function(){
-  var to=new Date(), from=new Date(Date.now()-14*864e5);
-  $("to").value = to.toISOString().slice(0,10);
-  $("from").value = from.toISOString().slice(0,10);
-})();
+// ---- period: the last 1, 3 or 6 months up to today (default 1 month: the period most likely to be read in full without a token) ----
+var months=1;
+$("period").addEventListener("click", function(e){
+  var b=e.target.closest("button"); if(!b) return;
+  months=Number(b.dataset.months);
+  Array.prototype.forEach.call($("period").children, function(x){ x.setAttribute("aria-pressed", x===b); });
+});
+// [from, to] as "YYYY-MM-DD" (UTC): to = today, from = the same day n months earlier (last day of that month if it is shorter).
+function periodDates(n, now){
+  now=now||new Date();
+  var d=new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth()-n, 1));
+  var last=new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth()+1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(now.getUTCDate(), last));
+  return [d.toISOString().slice(0,10), now.toISOString().slice(0,10)];
+}
 
 // ---- public / private choice: token required for private, optional for public ----
 var mode="public";
@@ -235,7 +255,7 @@ $("vis").addEventListener("click", function(e){
     $("tokHint").textContent="Private repo: a read-only token is required. Give it read access to Contents and Pull requests. Used only for api.github.com from your browser, never stored.";
   } else {
     $("tokLabel").textContent="Read-only GitHub token (optional)";
-    $("tokHint").textContent="Optional for a public repo, but without a token GitHub allows ~60 lookups/hour, so the report covers at most about 55 pull requests. Paste a fine-grained token with read-only access to Contents and Pull requests to lift the limit. Used only for api.github.com from your browser, never stored.";
+    $("tokHint").textContent="Optional for a public repo, but without a token GitHub allows ~60 lookups/hour, so a period with more than about 55 pull requests cannot be read without one and shows no estimate. Paste a fine-grained token with read-only access to Contents and Pull requests to lift the limit. Used only for api.github.com from your browser, never stored.";
   }
 });
 
@@ -384,19 +404,18 @@ function graphqlRun(owner, repo, from, to, token){
 // hold the last result so Export can read it
 var lastRows=[], lastMeta={owner:"",repo:"",from:"",to:""};
 
-var busy=false;
+var busy=false, runHasToken=false;
 $("form").addEventListener("submit", function(e){
   e.preventDefault();
   if(busy) return;
   var rp=parseRepo($("repo").value);
   if(!rp){ setStatus("err","Enter a GitHub repository link, for example <b>https://github.com/owner/repo</b>."); return; }
-  var from=$("from").value, to=$("to").value;
+  var period=periodDates(months), from=period[0], to=period[1];
   var token = $("tok").value.trim();
+  runHasToken = !!token;
   if(mode==="private" && !token){ setStatus("err","A private repository needs a read-only GitHub token. Paste one above, or switch to Public."); return; }
-  if(!from||!to){ setStatus("err","Pick both dates."); return; }
-  if(from>to){ setStatus("err","The From date is after the To date."); return; }
 
-  busy=true; $("run").disabled=true; $("report").hidden=true;
+  busy=true; $("run").disabled=true; $("report").hidden=true; lastRows=[];
   setStatus("work","Resolving "+rp.owner+"/"+rp.repo+" ...");
 
   resolveRepo(rp.owner, rp.repo, token).then(function(canon){
@@ -407,7 +426,7 @@ $("form").addEventListener("submit", function(e){
     if(token){
       setStatus("work","Looking up pull requests in "+canon.owner+"/"+canon.repo+(renamed?" (redirected from the name you entered)":"")+" via GraphQL ...");
       return graphqlRun(canon.owner, canon.repo, from, to, token).then(function(r){
-        if(!r.rows.length){ setStatus("warn","No merged pull requests in that window for "+canon.owner+"/"+canon.repo+"."); throw "done"; }
+        if(!r.rows.length){ setStatus("warn","No merged pull requests in that period for "+canon.owner+"/"+canon.repo+"."); throw "done"; }
         finish(r.rows, r.total, r.partial, false, canon, from, to);
       });
     }
@@ -415,8 +434,10 @@ $("form").addEventListener("submit", function(e){
     setStatus("work","Looking up pull requests in "+canon.owner+"/"+canon.repo+(renamed?" (redirected from the name you entered)":"")+" ...");
     return searchMergedPRs(canon.owner, canon.repo, from, to, token).then(function(found){
       var list=found.items, total=found.total;
-      if(total===0){ setStatus("warn","No merged pull requests in that window for "+rp.owner+"/"+rp.repo+"."); throw "done"; }
+      if(total===0){ setStatus("warn","No merged pull requests in that period for "+rp.owner+"/"+rp.repo+"."); throw "done"; }
       var cap=55, partial=total>cap;
+      // Over the no-token cap the read cannot be complete, so no estimate will be shown: stop before spending the visitor's hourly limit.
+      if(partial) return finish([], total, true, false, rp, from, to);
       var take=list.slice(0, Math.min(list.length, cap));
       setStatus("work","Found <b>"+total+"</b> pull requests."+'<div class="bar"><i id="pbar"></i></div>');
       var rows=[], i=0;
@@ -436,29 +457,27 @@ $("form").addEventListener("submit", function(e){
     });
   }).catch(function(err){
     if(err==="done"){ busy=false; $("run").disabled=false; return; }
-    var msg = err && err.message ? err.message : "Something went wrong talking to GitHub.";
-    if(err && err.status===403 && err.rate) msg="GitHub's no-token limit (about 60/hour) is used up. Wait an hour, use a shorter window, or add a token above.";
-    setStatus("err", msg);
+    showFailure(errorFailure(err, !!token));
     busy=false; $("run").disabled=false;
   });
 });
 
 function finish(rows, total, partial, hitLimit, rp, from, to){
   busy=false; $("run").disabled=false;
+  // A read that did not get every pull request in the period shows no hours at all (no partial totals, nothing to export).
+  if(partial || rows.length<total){ showFailure(partialFailure(rows.length, total, hitLimit, runHasToken)); return; }
   if(!rows.length){ setStatus("warn","Could not size any pull requests."); return; }
 
-  var bySize={ XS:[], S:[], M:[], L:[] };
+  var bySize={ S:[], M:[], L:[], XL:[] };
   rows.forEach(function(r){ var e=runHours(r.loc); r.size=tshirt(r.loc); r.hours=e.h; r.outside=e.outside; bySize[r.size].push(r); });
   var sum=function(g,i){ return g.reduce(function(acc,r){ return acc+r.hours[i]; },0); };
   var lo=sum(rows,0), hi=sum(rows,1);
   var outside=rows.filter(function(r){ return r.outside; }).length;
 
-  var note = partial
-    ? '<span style="color:var(--warn)">Partial: '+rows.length+' of '+total+' pull requests'+(hitLimit?" (rate limit reached)":"")+'. Add a token or shorten the window for the full report.</span>'
-    : "Complete: all "+rows.length+" pull requests in the window.";
+  var note = "Complete: all "+rows.length+" pull requests in the period.";
   if(outside) note += "<br>"+outside+" pull request"+(outside>1?"s are":" is")+" over 2,000 lines, past the largest measured change (marked *). "+
     (outside>1?"Their":"Its")+" hours are held at the 2,000-line value and may be low.";
-  setStatus(partial?"warn":"work", note);
+  setStatus("work", note);
 
   // summary cards (2): PRs + AI-MSL hours
   $("sumgrid").innerHTML =
@@ -466,7 +485,7 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
     card("hl","AI-MSL hours", Math.round(lo)+" to "+Math.round(hi));
 
   // breakdown: Size | PRs | AI-MSL hours (bucket total)
-  document.querySelector("#breakdown tbody").innerHTML = ["XS","S","M","L"].map(function(s){
+  document.querySelector("#breakdown tbody").innerHTML = ["S","M","L","XL"].map(function(s){
     var g=bySize[s]; if(!g.length) return "";
     return "<tr><td><span class='pill'>"+s+"</span> "+NAMES[s]+"</td><td class='n'>"+g.length+
       "</td><td class='n'>"+Math.round(sum(g,0))+" to "+Math.round(sum(g,1))+"</td></tr>";
@@ -488,13 +507,48 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
   $("report").hidden=false;
 }
 
+// ---- Partial or failed read: say what happened and how to add a read-only key. No hours. ----
+function partialFailure(read, total, hitLimit, hasToken){
+  if(hitLimit) return hasToken
+    ? { title:"GitHub's hourly limit for your token is used up.", why:"It ran out after "+read+" of "+total+" pull requests, so there is no estimate: a part of the period would understate the hours. Try again in an hour." }
+    : { title:"GitHub's limit for reading without a token is used up.", why:"Without a token GitHub allows about 60 lookups an hour, one per pull request. It ran out after "+read+" of "+total+" pull requests, so there is no estimate: a part of the period would understate the hours. Try again in an hour, or add a read-only token." };
+  if(hasToken && total>GQL_CAP) return { title:"This period has more than "+GQL_CAP.toLocaleString("en-US")+" pull requests.", why:"The tool reads at most "+GQL_CAP.toLocaleString("en-US")+" pull requests per run ("+total.toLocaleString("en-US")+" found), so there is no estimate. Pick a shorter period." };
+  if(!hasToken && total>55) return { title:"This period has "+total+" pull requests: too many to read without a token.", why:"Without a token GitHub allows about 60 lookups an hour, enough for about 55 pull requests, so there is no estimate. Add a read-only token, or pick a shorter period." };
+  return { title:"GitHub returned "+read+" of "+total+" pull requests.", why:"The read is incomplete, so there is no estimate. Try again"+(hasToken?"":", or add a read-only token")+"." };
+}
+function errorFailure(err, hasToken){
+  var st=err && err.status, m=(err && err.message) || "";
+  if(err && (err.rate || st===429 || /rate limit/i.test(m))) return hasToken
+    ? { title:"GitHub's hourly limit for your token is used up.", why:"Nothing was estimated. Try again in an hour." }
+    : { title:"GitHub's limit for reading without a token is used up.", why:"Without a token GitHub allows about 60 lookups an hour. Nothing was estimated. Try again in an hour, or add a read-only token." };
+  if(st===404 || st===422) return { title:"Repository not found, or it is private.", why:"Check the link. If the repository is private, choose Private and add a read-only token that can see it."+(st===422?" (GitHub's search could not see this repository.)":"") };
+  if(st===401) return { title:"GitHub did not accept the token.", why:"It may be mistyped, expired or revoked. Make a new one with the steps below." };
+  if(st===403) return { title:"GitHub refused access to this repository.", why:"GitHub said: "+escapeHtml(m.replace(/\.$/,""))+". If the repository belongs to an organisation, its owner may need to approve the token, or may block this kind of token." };
+  if(err && err.name==="TypeError" && !st) return { title:"Could not reach GitHub.", why:"Check your internet connection, or whether a firewall or browser extension blocks api.github.com, and try again." };
+  return { title:st ? "GitHub returned an error ("+st+")." : "Something went wrong reading from GitHub.", why:(m && !st ? "Details: "+escapeHtml(m.replace(/\.$/,""))+". " : "")+"Nothing was estimated. Try again in a few minutes." };
+}
+function showFailure(f){
+  lastRows=[]; $("report").hidden=true;
+  setStatus("err",
+    "<b>"+f.title+"</b><p class='why'>"+f.why+"</p>"+
+    "<b>How to add a read-only GitHub token</b>"+
+    "<ol>"+
+      "<li>Signed in to GitHub, open <a href='https://github.com/settings/personal-access-tokens/new' target='_blank' rel='noopener'>Settings, Developer settings, Fine-grained tokens, Generate new token</a>.</li>"+
+      "<li>Give it a name and a short expiration, for example 7 days.</li>"+
+      "<li>Under Repository access, pick this repository (for a public one, Public repositories is enough).</li>"+
+      "<li>If GitHub asks for permissions, set Contents and Pull requests to Read-only. Nothing else.</li>"+
+      "<li>Generate it, copy it, paste it in the token field above, and run the estimate again.</li>"+
+    "</ol>"+
+    "<span class='hint'>The token stays in your browser and is sent only to GitHub, never stored. An organisation's owner may need to approve it.</span>");
+}
+
 function card(cls,k,v){ return "<div class='metric "+cls+"'><p class='k'>"+k+"</p><div class='v num'>"+v+"</div></div>"; }
 function escapeHtml(s){ return (s||"").replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 
 // ---- Export table to CSV ----
 function csvCell(s){ s=String(s==null?"":s); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }
 $("export").addEventListener("click", function(){
-  if(!lastRows.length) return;
+  if(!lastRows.length) return;   // emptied by showFailure: only a complete read is exported
   var head=["PR date","PR number","PR URL","Size","Lines","AI-MSL hours (low)","AI-MSL hours (high)","Over 2000 lines","Title"];
   var lines=[head.map(csvCell).join(",")];
   lastRows.forEach(function(r){
