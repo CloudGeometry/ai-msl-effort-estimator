@@ -166,3 +166,33 @@ test("the report leads with the client summary and reads what it needs", () => {
   assert.match(report, /createdAt mergedAt updatedAt author\{ login __typename \} reviews\(first:50\)/);
   assert.match(report, /var OUTLOOK = \{ RANGE_PCT:0\.09, DOUBLING_CUT:0\.45, HOURS_PER_WEEK:40/);
 });
+
+// The same cases are checked by the Claude Code plugin against its rules (test/parity/shared-cases.json there).
+test("shared cases with the plugin: classes, sizes and hours", () => {
+  const cases = JSON.parse(read("test/shared-cases.json"));
+  for (const [p, klass] of Object.entries(cases.classify)) assert.equal(ctx.classify(p), klass, p);
+  for (const c of cases.hours) {
+    const r = runHours(c.code_lines);
+    assert.equal(tshirt(c.code_lines), c.size, `${c.code_lines} lines`);
+    assert.deepEqual(Array.from(r.h), c.full_run_h, `${c.code_lines} lines`);
+    assert.equal(r.outside, c.outside, `${c.code_lines} lines`);
+  }
+});
+
+test("lines by class; pull requests without code or tests are not counted", () => {
+  const c = ctx.lineCounts([{ path: "src/a.ts", additions: 40 }, { path: "src/a.test.ts", additions: 30 },
+    { path: "package-lock.json", additions: 900 }, { path: "README.md", additions: 5 }]);
+  assert.deepEqual({ ...c }, { code: 40, test: 30, other: 5, skip: 900, all: 975 });
+  const fin = between(report, "function finish(", "function partialFailure");
+  assert.match(fin, /rows=onLine\.filter\(function\(r\)\{ return r\.loc>0 \|\| r\.testLoc>0; \}\);/);
+  assert.match(report, /type:pr is:merged base:"\+base\+" merged:/);
+  assert.match(report, /var base="repo:"\+owner\+"\/"\+repo\+" is:pr is:merged";/);
+});
+
+test("main line: the default branch and stacked feature branches count, release branches do not", () => {
+  for (const b of ["main", "drew/source-vars-1", "claude/filter-keys-fetch-limit", "feature/x", "sql-dashboard-variables", "timezone-selector"])
+    assert.equal(ctx.onMainLine(b, "main"), true, b);
+  for (const b of ["release-11.3.0", "release/2.1", "v11.0.x", "v2-10-test", "v3-0-stable", "stable/1.2", "backport/24.8/123", "hotfix-1", "1.4", "24.8"])
+    assert.equal(ctx.onMainLine(b, "main"), false, b);
+  assert.equal(ctx.onMainLine("develop", "develop"), true);
+});

@@ -180,10 +180,10 @@
       <table class="breakdown" id="history"><thead><tr><th></th><th>Value</th><th>Basis</th></tr></thead><tbody></tbody></table>
     </div>
     <div class="secthead"><h2>Changes by size</h2></div>
-    <p class="hint" style="margin:-4px 0 10px">A change is one merged pull request: a new feature, a change to how something works, or a bug fix. Sizes by lines added: S under 30, M 30 to 149, L 150 to 999, XL 1000 or more.</p>
+    <p class="hint" style="margin:-4px 0 10px">A change is one pull request merged into the main branch that adds code or tests: a new feature, a change to how something works, or a bug fix. Sizes by code lines added (tests, lock files and generated files left out): S under 30, M 30 to 149, L 150 to 999, XL 1000 or more.</p>
     <div class="tscroll" style="display:inline-block;max-width:100%">
       <table class="breakdown" id="breakdown">
-        <thead><tr><th>Size</th><th>PRs</th><th>Median lines</th><th>Average days from PR to acceptance</th><th>Basis</th></tr></thead>
+        <thead><tr><th>Size</th><th>PRs</th><th>Median code lines</th><th>Average days from PR to acceptance</th><th>Basis</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -203,7 +203,7 @@
     <div class="tscroll" style="max-height:460px;overflow-y:auto">
       <table id="tasks">
         <thead><tr>
-          <th>PR date</th><th>PR</th><th>Size</th><th>Lines</th>
+          <th>PR date</th><th>PR</th><th>Size</th><th>Code lines</th>
           <th>AI-MSL (h)</th><th>Title</th>
         </tr></thead>
         <tbody></tbody>
@@ -238,6 +238,38 @@ function implHours(loc){
 }
 function round1(x){ return Number(x.toFixed(1)); }
 function runHours(loc){ var r=implHours(loc); return { h:[round1(FIXED[0]+r.h[0]), round1(FIXED[1]+r.h[1])], outside:r.outside }; }
+
+// ---- Which lines count: the same rules as the Claude Code plugin (src/size.js there) ----
+// A pull request is sized by the code lines it adds. Test files count as tests, not
+// code; lock files, minified, built, vendored, generated and snapshot files are left
+// out; other files (docs, config) are not code. A pull request with no code and no
+// test lines (a dependency bump, a docs change) is not counted as a change.
+var CODE_EXT = [".py",".ts",".tsx",".js",".jsx",".go",".java",".cs",".rb",".php",
+  ".c",".cc",".cpp",".h",".hpp",".scala",".kt",".rs",".sql",".swift",".m",".mm",".vue",".svelte"];
+var TEST_MARKERS = [".test.",".spec.","_test.","test_","/tests/","/test/","/__tests__/","spec/",".tests."];
+var SKIP_MARKERS = ["lock",".min.","/dist/","/build/","/vendor/","/node_modules/",".snap",".map","generated",".pb."];
+function has(p, ms){ for(var i=0;i<ms.length;i++) if(p.indexOf(ms[i])>=0) return true; return false; }
+function extOf(p){ var b=p.slice(p.lastIndexOf("/")+1), i=b.lastIndexOf("."); return i>0 ? b.slice(i).toLowerCase() : ""; }
+function classify(path){
+  var n="/"+String(path).toLowerCase();
+  if(has(n, SKIP_MARKERS)) return "skip";
+  if(has(n, TEST_MARKERS)) return "test";
+  if(CODE_EXT.indexOf(extOf(path))>=0) return "code";
+  return "other";
+}
+// Which merged pull requests are changes on the main line. Pull requests into the
+// default branch are; so are pull requests stacked on a feature branch, which reach
+// the main line with it. Pull requests into release, stable or backport branches are
+// copies of changes already counted, so they are left out.
+var RELEASE_BRANCH = /^(release|releases|stable|backport|backports|hotfix|maintenance)([\/_.-]|$)|^v?\d+([._-]\d+)*([._-]x)?([\/_-].*)?$|[-_](test|stable|release)$/i;
+function onMainLine(base, defaultBranch){ return !base || base===defaultBranch || !RELEASE_BRANCH.test(base); }
+
+// files: [{path, additions}] -> lines by class
+function lineCounts(files){
+  var c={ code:0, test:0, other:0, skip:0, all:0 };
+  files.forEach(function(x){ var a=x.additions||0; c[classify(x.path)]+=a; c.all+=a; });
+  return c;
+}
 
 // ---- Client summary: one narrow range, supervisors, team history ----
 // RANGE_PCT: the range is the sum of per-PR midpoints plus or minus this share (9% keeps
@@ -347,12 +379,13 @@ function gh(url, token){
 function resolveRepo(owner, repo, token){
   return gh("https://api.github.com/repos/"+owner+"/"+repo, token).then(function(res){
     var j=res.json;
-    return { owner:(j.owner&&j.owner.login)||owner, repo:j.name||repo };
+    return { owner:(j.owner&&j.owner.login)||owner, repo:j.name||repo, base:j.default_branch||"main" };
   });
 }
 
-function searchMergedPRs(owner, repo, from, to, token){
-  var q = encodeURIComponent("repo:"+owner+"/"+repo+" type:pr is:merged merged:"+from+".."+to);
+// Only pull requests merged into the default branch: the main line of history, as in the plugin.
+function searchMergedPRs(owner, repo, base, from, to, token){
+  var q = encodeURIComponent("repo:"+owner+"/"+repo+" type:pr is:merged base:"+base+" merged:"+from+".."+to);
   var items=[], total=0;
   function page(p){
     return gh("https://api.github.com/search/issues?q="+q+"&per_page=100&sort=created&order=desc&page="+p, token)
@@ -366,31 +399,50 @@ function searchMergedPRs(owner, repo, from, to, token){
   return page(1);
 }
 
-function sizePR(owner, repo, n, token){
-  return gh("https://api.github.com/repos/"+owner+"/"+repo+"/pulls/"+n, token).then(function(res){
-    var p=res.json;
-    var d = p.merged_at || p.updated_at || "";   // PR date = accepted (merged), else last updated
-    // reviews would need one more call per PR, over the no-token limit: read only with a token
-    return { pr:n, title:p.title, url:p.html_url, loc:p.additions||0, date:d.slice(0,10), created:p.created_at, merged:p.merged_at,
-      author:p.user && p.user.type!=="Bot" ? person({ login:p.user.login }) : null, reviewers:null };
+// One request per pull request: its files with the lines each adds (a page holds 100
+// files; larger pull requests take more pages). Date, opening time and author come from
+// the search result. Reviews would need one more request per pull request, over the
+// no-token limit, so they are read only with a token.
+function sizePR(owner, repo, it, token){
+  var files=[];
+  function page(p){
+    return gh("https://api.github.com/repos/"+owner+"/"+repo+"/pulls/"+it.number+"/files?per_page=100&page="+p, token).then(function(res){
+      var got=res.json||[];
+      got.forEach(function(x){ files.push({ path:x.filename, additions:x.additions||0 }); });
+      if(got.length===100 && p<30) return page(p+1);
+    });
+  }
+  return page(1).then(function(){
+    var merged=(it.pull_request&&it.pull_request.merged_at)||it.closed_at||"";
+    return makeRow({ pr:it.number, title:it.title, url:it.html_url, date:merged.slice(0,10), created:it.created_at, merged:merged,
+      author:it.user && it.user.type!=="Bot" ? person({ login:it.user.login }) : null, reviewers:null }, files);
   });
+}
+function makeRow(r, files){
+  var c=lineCounts(files);
+  r.loc=c.code; r.testLoc=c.test; r.allLoc=c.all; r.files=files.length;
+  return r;
 }
 
 // ---- GraphQL path (token present): 100 PRs with sizes per request ----
+// More files of one pull request, past the first 100.
+var GQL_FILES =
+  "query($o:String!,$r:String!,$n:Int!,$cursor:String){ repository(owner:$o,name:$r){ pullRequest(number:$n){"+
+  "  files(first:100, after:$cursor){ pageInfo{ hasNextPage endCursor } nodes{ path additions } } } } }";
 var GQL_QUERY =
   "query($q:String!,$cursor:String){"+
   "  rateLimit{ remaining }"+
-  "  search(query:$q, type:ISSUE, first:100, after:$cursor){"+
+  "  search(query:$q, type:ISSUE, first:50, after:$cursor){"+
   "    issueCount pageInfo{ hasNextPage endCursor }"+
-  "    nodes{ ... on PullRequest{ number title url additions createdAt mergedAt updatedAt author{ login __typename } reviews(first:50){ nodes{ author{ login __typename } } } } }"+
+  "    nodes{ ... on PullRequest{ number title url additions baseRefName createdAt mergedAt updatedAt author{ login __typename } reviews(first:50){ nodes{ author{ login __typename } } } files(first:100){ pageInfo{ hasNextPage endCursor } nodes{ path additions } } } }"+
   "  }"+
   "}";
 
-function ghGraphQL(q, cursor, token){
+function ghGraphQL(q, cursor, token, query, vars){
   return fetch("https://api.github.com/graphql",{
     method:"POST",
     headers:{ "Authorization":"Bearer "+token, "Content-Type":"application/json", "Accept":"application/vnd.github+json" },
-    body: JSON.stringify({ query:GQL_QUERY, variables:{ q:q, cursor:cursor||null } })
+    body: JSON.stringify({ query:query||GQL_QUERY, variables:vars||{ q:q, cursor:cursor||null } })
   }).then(function(r){
     if(r.status===401){ var e=new Error("GitHub rejected the token (401). Give it read access to Contents and Pull requests."); e.status=401; throw e; }
     if(!r.ok){ var e2=new Error("GitHub GraphQL returned "+r.status); e2.status=r.status; throw e2; }
@@ -413,17 +465,20 @@ function midDate(f,t){
 function addDay(d){ return new Date(Date.parse(d+"T00:00:00Z")+864e5).toISOString().slice(0,10); }
 
 // Fetch every merged PR in [from,to]; split the date range when a slice exceeds GitHub's 1000-result search cap.
-function graphqlRun(owner, repo, from, to, token){
+function graphqlRun(owner, repo, branch, from, to, token){
   var base="repo:"+owner+"/"+repo+" is:pr is:merged";
-  var rows=[], grandTotal=0, capped=false;
+  var rows=[], grandTotal=0, capped=false, more=[];
 
   function push(nodes){
     for(var i=0;i<nodes.length;i++){
       if(rows.length>=GQL_CAP){ capped=true; return; }
       var n=nodes[i]; if(!n || n.number==null) continue;
-      rows.push({ pr:n.number, title:n.title, url:n.url, loc:n.additions||0,
+      var files=((n.files&&n.files.nodes)||[]).map(function(x){ return { path:x.path, additions:x.additions||0 }; });
+      var row={ pr:n.number, title:n.title, url:n.url,
         date:(n.mergedAt||n.updatedAt||"").slice(0,10), created:n.createdAt, merged:n.mergedAt,
-        author:person(n.author), reviewers:reviewersOf(n) });
+        author:person(n.author), reviewers:reviewersOf(n), fileList:files, base:n.baseRefName };
+      if(n.files && n.files.pageInfo && n.files.pageInfo.hasNextPage) more.push({ row:row, cursor:n.files.pageInfo.endCursor });
+      rows.push(row);
     }
   }
   function progress(){
@@ -458,9 +513,20 @@ function graphqlRun(owner, repo, from, to, token){
     });
   }
 
-  return range(from,to,true).then(function(){
+  // pull requests with more than 100 files: read the rest of their files
+  function moreFiles(i){
+    if(i>=more.length) return Promise.resolve();
+    var m=more[i];
+    return ghGraphQL(null, null, token, GQL_FILES, { o:owner, r:repo, n:m.row.pr, cursor:m.cursor }).then(function(d){
+      var fl=d.repository.pullRequest.files;
+      fl.nodes.forEach(function(x){ m.row.fileList.push({ path:x.path, additions:x.additions||0 }); });
+      if(fl.pageInfo.hasNextPage){ m.cursor=fl.pageInfo.endCursor; return moreFiles(i); }
+      return moreFiles(i+1);
+    });
+  }
+  return range(from,to,true).then(function(){ return moreFiles(0); }).then(function(){
     var seen={}, out=[];
-    rows.forEach(function(r){ if(!seen[r.pr]){ seen[r.pr]=1; out.push(r); } });
+    rows.forEach(function(r){ if(!seen[r.pr]){ seen[r.pr]=1; out.push(makeRow(r, r.fileList)); delete r.fileList; } });
     return { rows:out, total:Math.max(grandTotal,out.length), partial:(capped || out.length<grandTotal) };
   });
 }
@@ -489,14 +555,14 @@ $("form").addEventListener("submit", function(e){
     // With a token: GraphQL (fast, pages of 100). Without: REST (no-token, ~55 cap).
     if(token){
       setStatus("work","Looking up pull requests in "+canon.owner+"/"+canon.repo+(renamed?" (redirected from the name you entered)":"")+" via GraphQL ...");
-      return graphqlRun(canon.owner, canon.repo, from, to, token).then(function(r){
+      return graphqlRun(canon.owner, canon.repo, canon.base, from, to, token).then(function(r){
         if(!r.rows.length){ setStatus("warn","No merged pull requests in that period for "+canon.owner+"/"+canon.repo+"."); throw "done"; }
         finish(r.rows, r.total, r.partial, false, canon, from, to);
       });
     }
 
     setStatus("work","Looking up pull requests in "+canon.owner+"/"+canon.repo+(renamed?" (redirected from the name you entered)":"")+" ...");
-    return searchMergedPRs(canon.owner, canon.repo, from, to, token).then(function(found){
+    return searchMergedPRs(canon.owner, canon.repo, canon.base, from, to, token).then(function(found){
       var list=found.items, total=found.total;
       if(total===0){ setStatus("warn","No merged pull requests in that period for "+rp.owner+"/"+rp.repo+"."); throw "done"; }
       var cap=55, partial=total>cap;
@@ -508,7 +574,7 @@ $("form").addEventListener("submit", function(e){
       function nextPR(){
         if(i>=take.length) return finish(rows, total, partial, false, rp, from, to);
         var it=take[i];
-        return sizePR(rp.owner, rp.repo, it.number, token).then(function(row){
+        return sizePR(rp.owner, rp.repo, it, token).then(function(row){
           rows.push(row); i++;
           var pb=$("pbar"); if(pb) pb.style.width=Math.round(i/take.length*100)+"%";
           return nextPR();
@@ -531,6 +597,12 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
   // A read that did not get every pull request in the period shows no hours at all (no partial totals, nothing to export).
   if(partial || rows.length<total){ showFailure(partialFailure(rows.length, total, hitLimit, runHasToken)); return; }
   if(!rows.length){ setStatus("warn","Could not size any pull requests."); return; }
+  var read=rows.length;
+  var onLine=rows.filter(function(r){ return onMainLine(r.base, rp.base); });
+  var released=read-onLine.length;
+  rows=onLine.filter(function(r){ return r.loc>0 || r.testLoc>0; });
+  var dropped=onLine.length-rows.length;
+  if(!rows.length){ setStatus("warn","None of the "+read+" pull requests adds code or tests (dependency bumps, docs), so there is nothing to estimate."); return; }
 
   var bySize={ S:[], M:[], L:[], XL:[] };
   rows.forEach(function(r){ var e=runHours(r.loc); r.size=tshirt(r.loc); r.hours=e.h; r.outside=e.outside; bySize[r.size].push(r); });
@@ -538,7 +610,9 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
   var lo=sum(rows,0), hi=sum(rows,1);
   var outside=rows.filter(function(r){ return r.outside; }).length;
 
-  var note = "Complete: all "+rows.length+" pull requests in the period.";
+  var note = "Complete: all "+read+" pull requests merged in the period."+
+    (released ? " "+released+" of them went into release or backport branches and are not counted." : "")+
+    (dropped ? " "+dropped+" of them add no code or tests (dependency bumps, docs) and are not counted." : "");
   if(outside) note += "<br>"+outside+" pull request"+(outside>1?"s are":" is")+" over 2,000 lines, past the largest measured change (marked *). "+
     (outside>1?"Their":"Its")+" hours are held at the 2,000-line value and may be low.";
   setStatus("work", note);
@@ -555,7 +629,7 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
     card("hl","With "+s8.n+" MSL supervisors", wk(s8.weeks)+" weeks", fmtInt(s8.hours)+" hours "+E);
 
   document.querySelector("#history tbody").innerHTML =
-    "<tr><td>Contributors</td><td class='n'>"+team.contributors+"</td><td>"+M+"</td></tr>"+
+    "<tr><td>Contributors (pull request authors, bots left out)</td><td class='n'>"+team.contributors+"</td><td>"+M+"</td></tr>"+
     "<tr><td>Reviewers</td>"+(team.reviewers==null?"<td>read only with a token (one more request per pull request)</td><td></td>":"<td class='n'>"+team.reviewers+"</td><td>"+M+"</td>")+"</tr>"+
     "<tr><td>Changes merged</td><td class='n'>"+rows.length+"</td><td>"+M+"</td></tr>";
 
@@ -644,11 +718,11 @@ function escapeHtml(s){ return (s||"").replace(/[&<>"]/g,function(c){ return {"&
 function csvCell(s){ s=String(s==null?"":s); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }
 $("export").addEventListener("click", function(){
   if(!lastRows.length) return;   // emptied by showFailure: only a complete read is exported
-  var head=["PR date","PR number","PR URL","Size","Lines","AI-MSL hours (low)","AI-MSL hours (high)","Over 2000 lines","Opened","Days from PR to acceptance","Title"];
+  var head=["PR date","PR number","PR URL","Size","Code lines","Test lines","All lines added","AI-MSL hours (low)","AI-MSL hours (high)","Over 2000 lines","Opened","Days from PR to acceptance","Title"];
   var lines=[head.map(csvCell).join(",")];
   lastRows.forEach(function(r){
     var dd=(r.created&&r.merged)?Math.round((Date.parse(r.merged)-Date.parse(r.created))/864e5*10)/10:"";
-    lines.push([r.date,r.pr,r.url,r.size,r.loc,r.hours[0],r.hours[1],r.outside?"yes":"",(r.created||"").slice(0,10),dd,r.title].map(csvCell).join(","));
+    lines.push([r.date,r.pr,r.url,r.size,r.loc,r.testLoc,r.allLoc,r.hours[0],r.hours[1],r.outside?"yes":"",(r.created||"").slice(0,10),dd,r.title].map(csvCell).join(","));
   });
   var blob=new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
   var url=URL.createObjectURL(blob);

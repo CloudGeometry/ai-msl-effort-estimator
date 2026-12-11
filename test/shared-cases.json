@@ -1,0 +1,181 @@
+{
+  "note": "Shared between the plugin and the website: the same paths must get the same class, the same code lines the same size and hours. Generated from the plugin.",
+  "classify": {
+    "src/app.ts": "code",
+    "src/app.test.ts": "test",
+    "tests/test_api.py": "test",
+    "src/foo_test.go": "test",
+    "spec/models/user_spec.rb": "test",
+    "web/__tests__/a.jsx": "test",
+    "package-lock.json": "skip",
+    "yarn.lock": "skip",
+    "pnpm-lock.yaml": "skip",
+    "dist/app.js": "skip",
+    "build/out.js": "skip",
+    "vendor/lib/x.go": "skip",
+    "node_modules/pkg/index.js": "skip",
+    "web/app.min.js": "skip",
+    "src/__snapshots__/a.snap": "skip",
+    "src/app.js.map": "skip",
+    "src/generated/client.ts": "skip",
+    "proto/api.pb.go": "skip",
+    "docs/guide.md": "other",
+    "README.md": "other",
+    "Makefile": "other",
+    ".github/workflows/ci.yml": "other",
+    "config/settings.yaml": "other",
+    "src/Component.vue": "code",
+    "db/migrations/001.sql": "code",
+    "lib/Block.swift": "skip",
+    "src/blocklock.py": "skip",
+    "distance/calc.py": "code",
+    "Main.CS": "code",
+    "src/noext": "other"
+  },
+  "hours": [
+    {
+      "code_lines": 0,
+      "size": "S",
+      "full_run_h": [
+        1.9,
+        5.5
+      ],
+      "outside": false
+    },
+    {
+      "code_lines": 5,
+      "size": "S",
+      "full_run_h": [
+        1.9,
+        5.5
+      ],
+      "outside": false
+    },
+    {
+      "code_lines": 15,
+      "size": "S",
+      "full_run_h": [
+        1.9,
+        5.5
+      ],
+      "outside": false
+    },
+    {
+      "code_lines": 29,
+      "size": "S",
+      "full_run_h": [
+        1.9,
+        5.8
+      ],
+      "outside": false
+    },
+    {
+      "code_lines": 30,
+      "size": "M",
+      "full_run_h": [
+        1.9,
+        5.8
+      ],
+      "outside": false
+    },
+    {
+      "code_lines": 67,
+      "size": "M",
+      "full_run_h": [
+        2,
+        6.2
+      ],
+      "outside": false
+    },
+    {
+      "code_lines": 149,
+      "size": "M",
+      "full_run_h": [
+        2.3,
+        7.3
+      ],
+      "outside": false
+    },
+    {
+      "code_lines": 150,
+      "size": "L",
+      "full_run_h": [
+        2.3,
+        7.3
+      ],
+      "outside": false
+    },
+    {
+      "code_lines": 387,
+      "size": "L",
+      "full_run_h": [
+        2.7,
+        8.7
+      ],
+      "outside": false
+    },
+    {
+      "code_lines": 994,
+      "size": "L",
+      "full_run_h": [
+        3.3,
+        11
+      ],
+      "outside": false
+    },
+    {
+      "code_lines": 999,
+      "size": "L",
+      "full_run_h": [
+        3.3,
+        11
+      ],
+      "outside": false
+    },
+    {
+      "code_lines": 1000,
+      "size": "XL",
+      "full_run_h": [
+        3.3,
+        11
+      ],
+      "outside": false
+    },
+    {
+      "code_lines": 1037,
+      "size": "XL",
+      "full_run_h": [
+        3.3,
+        11.1
+      ],
+      "outside": false
+    },
+    {
+      "code_lines": 2000,
+      "size": "XL",
+      "full_run_h": [
+        3.7,
+        12.7
+      ],
+      "outside": false
+    },
+    {
+      "code_lines": 2001,
+      "size": "XL",
+      "full_run_h": [
+        3.7,
+        12.7
+      ],
+      "outside": true
+    },
+    {
+      "code_lines": 5000,
+      "size": "XL",
+      "full_run_h": [
+        3.7,
+        12.7
+      ],
+      "outside": true
+    }
+  ]
+}

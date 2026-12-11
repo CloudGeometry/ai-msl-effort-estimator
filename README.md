@@ -49,7 +49,9 @@ The 9%, the 45% and the 40 hours are set in `OUTLOOK` in `web/report.html`.
 
 ## How the hours are calculated
 
-A change is one merged pull request: a new feature, a change to how something works, or a bug fix. A pull request is sized by the lines it adds: S (Small) under 30, M (Medium) 30 to 149, L (Large) 150 to 999, XL (Extra large) 1000 or more. An AI-MSL run is a fixed part (requirements, specs and QA: 1.7 to 4.7 hours) plus implementation, which grows with the lines.
+A change is one merged pull request on the main line that adds code or tests: a new feature, a change to how something works, or a bug fix. Pull requests into the default branch count, and so do pull requests stacked on a feature branch, which reach the main line with it; pull requests into release, stable or backport branches are copies of changes already counted and are left out. A pull request that adds no code and no tests (a dependency bump, a docs change) is not counted.
+
+A pull request is sized by the code lines it adds, from its list of files: test files count as tests, not code; lock files and minified, built, vendored, generated and snapshot files are left out; other files such as docs and config are not code. Sizes: S (Small) under 30, M (Medium) 30 to 149, L (Large) 150 to 999, XL (Extra large) 1000 or more. An AI-MSL run is a fixed part (requirements, specs and QA: 1.7 to 4.7 hours) plus implementation, which grows with the lines.
 
 Each size was measured as one range of implementation hours and placed at the middle of its size on a log scale. Between these calibration points the hours grow smoothly with the logarithm of the line count, so there is no jump at 30, 150 or 1000 lines:
 
@@ -62,7 +64,7 @@ Each size was measured as one range of implementation hours and placed at the mi
 
 For example, pull requests of 994 and 1037 lines get 3.3 to 11.0 and 3.3 to 11.1 hours. Below 15 lines the S value holds. Over 2000 lines the 2000-line value holds and the pull request is marked `*`: no change that large was measured, so the estimate for it may be low.
 
-The site counts every added line, including tests, docs and lock files, so treat it as a quick first look. The hours are active agent time of a clean run (failed retries and waits for human approval excluded), are provisional, and firm up as more runs are measured.
+These are the same rules as the Claude Code plugin (`ai-msl-effort-estimator-claude-plugin`), so the two give the same changes, sizes and hours; `test/shared-cases.json` holds the cases both check. On HyperDX for 2026-09-07 to 2026-12-06 the site counts 409 changes and 1,490 to 1,784 hours, the plugin 406 and 1,478 to 1,771: the plugin reads commits on the main line, the site pull requests, so a few land on either side of the window's edge. Without a token the site reads pull requests into the default branch only. The hours are active agent time of a clean run (failed retries and waits for human approval excluded), are provisional, and firm up as more runs are measured.
 
 ## Tests
 
