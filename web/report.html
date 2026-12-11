@@ -135,7 +135,7 @@
       <span class="name">CloudGeometry</span>
     </span>
     <h1>How long would AI-MSL take on this repository?</h1>
-    <p class="lede">Paste a link to a GitHub repository and pick a period. The tool reads the pull requests merged in that period straight from GitHub and estimates how long each one would take as a clean AI-MSL run. Real PRs, computed live. No stored data.</p>
+    <p class="lede">Paste a link to a GitHub repository and pick a period. The tool reads the changes that landed on the main branch in that period straight from GitHub, with their pull requests, and estimates how long each one would take as a clean AI-MSL run. Computed live. No stored data.</p>
   </header>
 
   <div class="card">
@@ -151,7 +151,7 @@
           <button type="button" data-months="3" aria-pressed="false">3 months</button>
           <button type="button" data-months="6" aria-pressed="false">6 months</button>
         </div>
-        <span class="hint">Pull requests merged in the last 1, 3 or 6 months, up to today.</span>
+        <span class="hint">Changes that landed on the main branch in the last 1, 3 or 6 months, up to today (commit dates, UTC).</span>
       </div>
       <div class="field">
         <label>Repository visibility</label>
@@ -163,7 +163,7 @@
       <div class="field" id="tokField">
         <label for="tok" id="tokLabel">Read-only GitHub token (optional)</label>
         <input id="tok" type="password" placeholder="github_pat_... or ghp_..." autocomplete="off" spellcheck="false">
-        <span class="hint" id="tokHint">Optional for a public repo, but without a token GitHub allows ~60 lookups/hour, so a period with more than about 55 pull requests cannot be read without one and shows no estimate. Paste a fine-grained token with read-only access to Contents and Pull requests to lift the limit. Used only for api.github.com from your browser, never stored.</span>
+        <span class="hint" id="tokHint">Optional for a public repo, but without a token GitHub allows ~60 lookups/hour, so a period with more than about 50 changes cannot be read without one and shows no estimate. Paste a fine-grained token with read-only access to Contents and Pull requests to lift the limit. Used only for api.github.com from your browser, never stored.</span>
       </div>
       <div class="actions">
         <button class="run" id="run" type="submit">Run estimate</button>
@@ -180,10 +180,10 @@
       <table class="breakdown" id="history"><thead><tr><th></th><th>Value</th><th>Basis</th></tr></thead><tbody></tbody></table>
     </div>
     <div class="secthead"><h2>Changes by size</h2></div>
-    <p class="hint" style="margin:-4px 0 10px">A change is one pull request merged into the main branch that adds code or tests: a new feature, a change to how something works, or a bug fix. Sizes by code lines added (tests, lock files and generated files left out): S under 30, M 30 to 149, L 150 to 999, XL 1000 or more.</p>
+    <p class="hint" style="margin:-4px 0 10px">A change is one commit on the main line of the default branch (a merged pull request, as a rule) that adds code or tests: a new feature, a change to how something works, or a bug fix. Sizes by code lines added (tests, lock files and generated files left out): S under 30, M 30 to 149, L 150 to 999, XL 1000 or more.</p>
     <div class="tscroll" style="display:inline-block;max-width:100%">
       <table class="breakdown" id="breakdown">
-        <thead><tr><th>Size</th><th>PRs</th><th>Median code lines</th><th>Average days from PR to acceptance</th><th>Basis</th></tr></thead>
+        <thead><tr><th>Size</th><th>Changes</th><th>Median code lines</th><th>Average days from PR to acceptance</th><th>Basis</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -203,7 +203,7 @@
     <div class="tscroll" style="max-height:460px;overflow-y:auto">
       <table id="tasks">
         <thead><tr>
-          <th>PR date</th><th>PR</th><th>Size</th><th>Code lines</th>
+          <th>Date</th><th>PR or commit</th><th>Size</th><th>Code lines</th>
           <th>AI-MSL (h)</th><th>Title</th>
         </tr></thead>
         <tbody></tbody>
@@ -257,13 +257,6 @@ function classify(path){
   if(CODE_EXT.indexOf(extOf(path))>=0) return "code";
   return "other";
 }
-// Which merged pull requests are changes on the main line. Pull requests into the
-// default branch are; so are pull requests stacked on a feature branch, which reach
-// the main line with it. Pull requests into release, stable or backport branches are
-// copies of changes already counted, so they are left out.
-var RELEASE_BRANCH = /^(release|releases|stable|backport|backports|hotfix|maintenance)([\/_.-]|$)|^v?\d+([._-]\d+)*([._-]x)?([\/_-].*)?$|[-_](test|stable|release)$/i;
-function onMainLine(base, defaultBranch){ return !base || base===defaultBranch || !RELEASE_BRANCH.test(base); }
-
 // files: [{path, additions}] -> lines by class
 function lineCounts(files){
   var c={ code:0, test:0, other:0, skip:0, all:0 };
@@ -295,15 +288,36 @@ function median(xs){ var s=xs.slice().sort(function(a,b){return a-b;}); if(!s.le
 // Team history from the PRs read: distinct authors, distinct reviewers (people only, bots
 // left out; null when reviews were not read), and the average days from opening a PR to
 // its merge, by size.
+// Contributors: the authors of the counted changes (for a merge commit, of the commits
+// it brings), bots left out, one person with several emails counted once: emails that
+// share an author name, or a GitHub noreply address with the same login, are one
+// person. The same rule as the plugin (countPeople in src/period.js there).
+function isBot(email, name){ return /\[bot\]|^bot@|-bot@|\bbot\b/i.test(email+" "+name); }
+function noreplyLogin(email){ var m=email.match(/^(?:\d+\+)?([^@]+)@users\.noreply\.github\.com$/i); return m ? m[1] : null; }
+function countPeople(pairs){
+  var parent={};
+  function add(k){ if(!(k in parent)) parent[k]=k; return k; }
+  function find(k){ while(parent[k]!==k){ parent[k]=parent[parent[k]]; k=parent[k]; } return k; }
+  function join(a,b){ parent[find(add(a))]=find(add(b)); }
+  pairs.forEach(function(p){
+    var e=String(p[0]||"").trim().toLowerCase(), n=String(p[1]||"").trim().toLowerCase();
+    if(!e || isBot(e,n)) return;
+    var keys=["e:"+e]; if(n) keys.push("n:"+n);
+    var login=noreplyLogin(e); if(login) keys.push("n:"+login);
+    add(keys[0]); for(var i=1;i<keys.length;i++) join(keys[0], keys[i]);
+  });
+  var roots={}; Object.keys(parent).forEach(function(k){ if(k.indexOf("e:")===0) roots[find(k)]=1; });
+  return Object.keys(roots).length;
+}
 function teamHistory(rows){
-  var authors={}, reviewers={}, reviewsRead=rows.length>0, days={ S:[], M:[], L:[], XL:[] };
+  var reviewers={}, reviewsRead=false, days={ S:[], M:[], L:[], XL:[] }, people=[];
   rows.forEach(function(r){
-    if(r.author) authors[r.author.toLowerCase()]=1;
-    if(r.reviewers) r.reviewers.forEach(function(x){ reviewers[x.toLowerCase()]=1; }); else reviewsRead=false;
+    (r.people||[]).forEach(function(p){ people.push(p); });
+    if(r.reviewers){ reviewsRead=true; r.reviewers.forEach(function(x){ reviewers[x.toLowerCase()]=1; }); }   // read with a token; a commit with no pull request has none
     if(r.created && r.merged){ var d=(Date.parse(r.merged)-Date.parse(r.created))/864e5; if(d>=0) days[tshirt(r.loc)].push(d); }
   });
   var avg={}; Object.keys(days).forEach(function(k){ var a=days[k]; avg[k]=a.length?Math.round(a.reduce(function(x,y){return x+y;},0)/a.length*10)/10:null; });
-  return { contributors:Object.keys(authors).length, reviewers:reviewsRead?Object.keys(reviewers).length:null, avgDaysToAcceptance:avg };
+  return { contributors:countPeople(people), reviewers:reviewsRead?Object.keys(reviewers).length:null, avgDaysToAcceptance:avg };
 }
 // people only: bots (dependabot, CI, review bots) are not contributors or reviewers
 function person(a){ return a && a.login && a.__typename!=="Bot" && !/\[bot\]$/.test(a.login) ? a.login : null; }
@@ -313,8 +327,6 @@ function reviewersOf(n){
   return out;
 }
 
-// Safety ceiling for the GraphQL path (keeps a pathological pull bounded; a demo window is far below this).
-var GQL_CAP = 2000;
 
 // ---- tiny DOM helpers ----
 var $ = function(id){ return document.getElementById(id); };
@@ -348,7 +360,7 @@ $("vis").addEventListener("click", function(e){
     $("tokHint").textContent="Private repo: a read-only token is required. Give it read access to Contents and Pull requests. Used only for api.github.com from your browser, never stored.";
   } else {
     $("tokLabel").textContent="Read-only GitHub token (optional)";
-    $("tokHint").textContent="Optional for a public repo, but without a token GitHub allows ~60 lookups/hour, so a period with more than about 55 pull requests cannot be read without one and shows no estimate. Paste a fine-grained token with read-only access to Contents and Pull requests to lift the limit. Used only for api.github.com from your browser, never stored.";
+    $("tokHint").textContent="Optional for a public repo, but without a token GitHub allows ~60 lookups/hour, so a period with more than about 50 changes cannot be read without one and shows no estimate. Paste a fine-grained token with read-only access to Contents and Pull requests to lift the limit. Used only for api.github.com from your browser, never stored.";
   }
 });
 
@@ -358,7 +370,7 @@ function parseRepo(v){
   return m ? { owner:m[1], repo:m[2] } : null;
 }
 
-// ---- REST helpers (no-token path) ----
+// ---- Reading GitHub ----
 function gh(url, token){
   var h={ "Accept":"application/vnd.github+json" };
   if(token) h["Authorization"]="Bearer "+token;
@@ -383,66 +395,50 @@ function resolveRepo(owner, repo, token){
   });
 }
 
-// Only pull requests merged into the default branch: the main line of history, as in the plugin.
-function searchMergedPRs(owner, repo, base, from, to, token){
-  var q = encodeURIComponent("repo:"+owner+"/"+repo+" type:pr is:merged base:"+base+" merged:"+from+".."+to);
-  var items=[], total=0;
+// A change is one commit on the main line: the first-parent history of the default
+// branch, the same unit as the Claude Code plugin (git log --first-parent). The period
+// is by commit date, in UTC. list: commits newest first, starting at the branch tip.
+function firstParentChain(list, from, to){
+  var by={}; list.forEach(function(c){ by[c.sha]=c; });
+  var lo=Date.parse(from+"T00:00:00Z"), hi=Date.parse(to+"T23:59:59Z"), out=[], c=list[0];
+  while(c){
+    var t=Date.parse(c.date);
+    if(t<lo) break;
+    if(t<=hi && c.parents.length) out.push(c);   // the first commit of a repository has nothing to compare with
+    c=by[c.parents[0]];
+  }
+  return out;
+}
+
+// Without a token: the branch's commits since the start of the period (pages of 100).
+function listCommits(owner, repo, base, from, token){
+  var out=[];
   function page(p){
-    return gh("https://api.github.com/search/issues?q="+q+"&per_page=100&sort=created&order=desc&page="+p, token)
-      .then(function(res){
-        total=res.json.total_count;
-        items=items.concat(res.json.items||[]);
-        if(items.length<total && p<10 && (res.json.items||[]).length===100) return page(p+1);
-        return { items:items, total:total };
-      });
+    return gh("https://api.github.com/repos/"+owner+"/"+repo+"/commits?sha="+encodeURIComponent(base)+"&since="+from+"T00:00:00Z&per_page=100&page="+p, token).then(function(res){
+      var got=res.json||[];
+      got.forEach(function(c){ out.push({ sha:c.sha, parents:(c.parents||[]).map(function(x){ return x.sha; }), date:c.commit.committer.date,
+        message:c.commit.message, url:c.html_url, pr:null }); });
+      if(got.length===100 && p<30) return page(p+1);
+      return out;
+    });
   }
   return page(1);
 }
 
-// One request per pull request: its files with the lines each adds (a page holds 100
-// files; larger pull requests take more pages). Date, opening time and author come from
-// the search result. Reviews would need one more request per pull request, over the
-// no-token limit, so they are read only with a token.
-function sizePR(owner, repo, it, token){
-  var files=[];
-  function page(p){
-    return gh("https://api.github.com/repos/"+owner+"/"+repo+"/pulls/"+it.number+"/files?per_page=100&page="+p, token).then(function(res){
-      var got=res.json||[];
-      got.forEach(function(x){ files.push({ path:x.filename, additions:x.additions||0 }); });
-      if(got.length===100 && p<30) return page(p+1);
-    });
-  }
-  return page(1).then(function(){
-    var merged=(it.pull_request&&it.pull_request.merged_at)||it.closed_at||"";
-    return makeRow({ pr:it.number, title:it.title, url:it.html_url, date:merged.slice(0,10), created:it.created_at, merged:merged,
-      author:it.user && it.user.type!=="Bot" ? person({ login:it.user.login }) : null, reviewers:null }, files);
-  });
-}
-function makeRow(r, files){
-  var c=lineCounts(files);
-  r.loc=c.code; r.testLoc=c.test; r.allLoc=c.all; r.files=files.length;
-  return r;
-}
+// With a token: the same list through GraphQL, with each commit's pull request (for
+// reviewers and the time from opening to merge).
+var GQL_HISTORY =
+  "query($o:String!,$r:String!,$ref:String!,$since:GitTimestamp!,$cursor:String){ rateLimit{ remaining }"+
+  "  repository(owner:$o,name:$r){ ref(qualifiedName:$ref){ target{ ... on Commit{"+
+  "    history(first:100, since:$since, after:$cursor){ pageInfo{ hasNextPage endCursor }"+
+  "      nodes{ oid committedDate message url parents(first:2){ nodes{ oid } }"+
+  "        associatedPullRequests(first:1){ nodes{ number title url createdAt mergedAt author{ login __typename } reviews(first:50){ nodes{ author{ login __typename } } } } } } } } } } } }";
 
-// ---- GraphQL path (token present): 100 PRs with sizes per request ----
-// More files of one pull request, past the first 100.
-var GQL_FILES =
-  "query($o:String!,$r:String!,$n:Int!,$cursor:String){ repository(owner:$o,name:$r){ pullRequest(number:$n){"+
-  "  files(first:100, after:$cursor){ pageInfo{ hasNextPage endCursor } nodes{ path additions } } } } }";
-var GQL_QUERY =
-  "query($q:String!,$cursor:String){"+
-  "  rateLimit{ remaining }"+
-  "  search(query:$q, type:ISSUE, first:50, after:$cursor){"+
-  "    issueCount pageInfo{ hasNextPage endCursor }"+
-  "    nodes{ ... on PullRequest{ number title url additions baseRefName createdAt mergedAt updatedAt author{ login __typename } reviews(first:50){ nodes{ author{ login __typename } } } files(first:100){ pageInfo{ hasNextPage endCursor } nodes{ path additions } } } }"+
-  "  }"+
-  "}";
-
-function ghGraphQL(q, cursor, token, query, vars){
+function ghGraphQL(token, query, vars){
   return fetch("https://api.github.com/graphql",{
     method:"POST",
     headers:{ "Authorization":"Bearer "+token, "Content-Type":"application/json", "Accept":"application/vnd.github+json" },
-    body: JSON.stringify({ query:query||GQL_QUERY, variables:vars||{ q:q, cursor:cursor||null } })
+    body: JSON.stringify({ query:query, variables:vars })
   }).then(function(r){
     if(r.status===401){ var e=new Error("GitHub rejected the token (401). Give it read access to Contents and Pull requests."); e.status=401; throw e; }
     if(!r.ok){ var e2=new Error("GitHub GraphQL returned "+r.status); e2.status=r.status; throw e2; }
@@ -456,80 +452,56 @@ function ghGraphQL(q, cursor, token, query, vars){
   });
 }
 
-// date helpers over "YYYY-MM-DD" (UTC)
-function midDate(f,t){
-  var a=Date.parse(f+"T00:00:00Z"), b=Date.parse(t+"T00:00:00Z");
-  if(!(b>a)) return null;
-  return new Date(a+Math.floor((b-a)/2)).toISOString().slice(0,10);
+function listCommitsGraphQL(owner, repo, base, from, token){
+  var out=[];
+  function page(cursor){
+    return ghGraphQL(token, GQL_HISTORY, { o:owner, r:repo, ref:"refs/heads/"+base, since:from+"T00:00:00Z", cursor:cursor||null }).then(function(d){
+      var h=d.repository.ref.target.history;
+      h.nodes.forEach(function(n){
+        var pr=(n.associatedPullRequests&&n.associatedPullRequests.nodes[0])||null;
+        out.push({ sha:n.oid, parents:n.parents.nodes.map(function(x){ return x.oid; }), date:n.committedDate, message:n.message, url:n.url,
+          pr: pr ? { number:pr.number, title:pr.title, url:pr.url, created:pr.createdAt, merged:pr.mergedAt, reviewers:reviewersOf(pr) } : null });
+      });
+      setStatus("work","Reading the history of "+escapeHtml(base)+": <b>"+out.length+"</b> commits so far ...");
+      if(h.pageInfo.hasNextPage && out.length<GQL_CAP*3) return page(h.pageInfo.endCursor);
+      return out;
+    });
+  }
+  return page(null);
 }
-function addDay(d){ return new Date(Date.parse(d+"T00:00:00Z")+864e5).toISOString().slice(0,10); }
 
-// Fetch every merged PR in [from,to]; split the date range when a slice exceeds GitHub's 1000-result search cap.
-function graphqlRun(owner, repo, branch, from, to, token){
-  var base="repo:"+owner+"/"+repo+" is:pr is:merged";
-  var rows=[], grandTotal=0, capped=false, more=[];
-
-  function push(nodes){
-    for(var i=0;i<nodes.length;i++){
-      if(rows.length>=GQL_CAP){ capped=true; return; }
-      var n=nodes[i]; if(!n || n.number==null) continue;
-      var files=((n.files&&n.files.nodes)||[]).map(function(x){ return { path:x.path, additions:x.additions||0 }; });
-      var row={ pr:n.number, title:n.title, url:n.url,
-        date:(n.mergedAt||n.updatedAt||"").slice(0,10), created:n.createdAt, merged:n.mergedAt,
-        author:person(n.author), reviewers:reviewersOf(n), fileList:files, base:n.baseRefName };
-      if(n.files && n.files.pageInfo && n.files.pageInfo.hasNextPage) more.push({ row:row, cursor:n.files.pageInfo.endCursor });
-      rows.push(row);
-    }
-  }
-  function progress(){
-    setStatus("work","Loading pull requests via GraphQL &mdash; <b>"+rows.length+"</b> so far"+
-      (grandTotal?(" of "+grandTotal):"")+' ...<div class="bar"><i id="pbar"></i></div>');
-    var pb=$("pbar"); if(pb && grandTotal) pb.style.width=Math.min(100,Math.round(rows.length/grandTotal*100))+"%";
-  }
-
-  function pageAll(q, firstData){
-    push(firstData.search.nodes); progress();
-    function step(data){
-      push(data.search.nodes); progress();
-      if(!capped && data.search.pageInfo.hasNextPage)
-        return ghGraphQL(q, data.search.pageInfo.endCursor, token).then(step);
-    }
-    if(!capped && firstData.search.pageInfo.hasNextPage)
-      return ghGraphQL(q, firstData.search.pageInfo.endCursor, token).then(step);
-    return Promise.resolve();
-  }
-
-  function range(f,t,isRoot){
-    if(capped) return Promise.resolve();
-    var q=base+" merged:"+f+".."+t;
-    return ghGraphQL(q, null, token).then(function(data){
-      if(isRoot){ grandTotal=data.search.issueCount; progress(); }
-      if(data.search.issueCount>1000){
-        var mid=midDate(f,t);
-        if(mid==null || mid===t) return pageAll(q, data);   // single-day slice >1000: take the first 1000
-        return range(f,mid,false).then(function(){ return range(addDay(mid),t,false); });
-      }
-      return pageAll(q, data);
-    });
-  }
-
-  // pull requests with more than 100 files: read the rest of their files
-  function moreFiles(i){
-    if(i>=more.length) return Promise.resolve();
-    var m=more[i];
-    return ghGraphQL(null, null, token, GQL_FILES, { o:owner, r:repo, n:m.row.pr, cursor:m.cursor }).then(function(d){
-      var fl=d.repository.pullRequest.files;
-      fl.nodes.forEach(function(x){ m.row.fileList.push({ path:x.path, additions:x.additions||0 }); });
-      if(fl.pageInfo.hasNextPage){ m.cursor=fl.pageInfo.endCursor; return moreFiles(i); }
-      return moreFiles(i+1);
-    });
-  }
-  return range(from,to,true).then(function(){ return moreFiles(0); }).then(function(){
-    var seen={}, out=[];
-    rows.forEach(function(r){ if(!seen[r.pr]){ seen[r.pr]=1; out.push(makeRow(r, r.fileList)); delete r.fileList; } });
-    return { rows:out, total:Math.max(grandTotal,out.length), partial:(capped || out.length<grandTotal) };
+// One request per change: what it changed against its first parent (as git diff
+// h^1..h), with the files and the commits it brings. For a merge commit those are the
+// commits of the merged branch.
+function sizeChange(owner, repo, c, token){
+  return gh("https://api.github.com/repos/"+owner+"/"+repo+"/compare/"+c.parents[0]+"..."+c.sha+"?per_page=100", token).then(function(res){
+    var j=res.json||{};
+    var files=(j.files||[]).map(function(x){ return { path:x.filename, additions:x.additions||0 }; });
+    var people=(j.commits||[]).filter(function(k){ return (k.parents||[]).length<2; })
+      .map(function(k){ return [ (k.commit.author&&k.commit.author.email)||"", (k.commit.author&&k.commit.author.name)||"" ]; });
+    return makeRow(changeRow(c), files, people);
   });
 }
+
+// Pull request number from the commit message ("Title (#123)", "Merge pull request #123 ...").
+function prNumber(message){
+  var first=String(message||"").split("\n")[0], m=first.match(/\(#(\d+)\)\s*$/) || first.match(/^Merge pull request #(\d+)/i);
+  return m ? Number(m[1]) : null;
+}
+function changeRow(c){
+  var first=String(c.message||"").split("\n")[0], n=c.pr ? c.pr.number : prNumber(c.message);
+  return { sha:c.sha, pr:n, title:c.pr ? c.pr.title : first.replace(/\s*\(#\d+\)\s*$/,""),
+    url:c.pr ? c.pr.url : c.url, date:c.date.slice(0,10),
+    created:c.pr ? c.pr.created : null, merged:c.pr ? c.pr.merged : null, reviewers:c.pr ? c.pr.reviewers : null };
+}
+function makeRow(r, files, people){
+  var k=lineCounts(files);
+  r.loc=k.code; r.testLoc=k.test; r.allLoc=k.all; r.files=files.length; r.people=people||[];
+  return r;
+}
+
+// Safety ceiling: changes read per run.
+var GQL_CAP = 2000;
 
 // hold the last result so Export can read it
 var lastRows=[], lastMeta={owner:"",repo:"",from:"",to:""};
@@ -551,39 +523,28 @@ $("form").addEventListener("submit", function(e){
   resolveRepo(rp.owner, rp.repo, token).then(function(canon){
     var renamed = (canon.owner.toLowerCase()!==rp.owner.toLowerCase() || canon.repo.toLowerCase()!==rp.repo.toLowerCase());
     rp = canon;
-
-    // With a token: GraphQL (fast, pages of 100). Without: REST (no-token, ~55 cap).
-    if(token){
-      setStatus("work","Looking up pull requests in "+canon.owner+"/"+canon.repo+(renamed?" (redirected from the name you entered)":"")+" via GraphQL ...");
-      return graphqlRun(canon.owner, canon.repo, canon.base, from, to, token).then(function(r){
-        if(!r.rows.length){ setStatus("warn","No merged pull requests in that period for "+canon.owner+"/"+canon.repo+"."); throw "done"; }
-        finish(r.rows, r.total, r.partial, false, canon, from, to);
-      });
-    }
-
-    setStatus("work","Looking up pull requests in "+canon.owner+"/"+canon.repo+(renamed?" (redirected from the name you entered)":"")+" ...");
-    return searchMergedPRs(canon.owner, canon.repo, canon.base, from, to, token).then(function(found){
-      var list=found.items, total=found.total;
-      if(total===0){ setStatus("warn","No merged pull requests in that period for "+rp.owner+"/"+rp.repo+"."); throw "done"; }
-      var cap=55, partial=total>cap;
-      // Over the no-token cap the read cannot be complete, so no estimate will be shown: stop before spending the visitor's hourly limit.
-      if(partial) return finish([], total, true, false, rp, from, to);
-      var take=list.slice(0, Math.min(list.length, cap));
-      setStatus("work","Found <b>"+total+"</b> pull requests."+'<div class="bar"><i id="pbar"></i></div>');
+    setStatus("work","Reading the history of "+escapeHtml(canon.base)+" in "+canon.owner+"/"+canon.repo+(renamed?" (redirected from the name you entered)":"")+" ...");
+    var list = token ? listCommitsGraphQL(canon.owner, canon.repo, canon.base, from, token) : listCommits(canon.owner, canon.repo, canon.base, from, token);
+    return list.then(function(commits){
+      var chain=firstParentChain(commits, from, to), total=chain.length;
+      if(!total){ setStatus("warn","No changes landed on "+escapeHtml(canon.base)+" in that period for "+canon.owner+"/"+canon.repo+"."); throw "done"; }
+      var cap = token ? GQL_CAP : 50;
+      // Over the cap the read cannot be complete, so no estimate will be shown: stop before spending the visitor's hourly limit.
+      if(total>cap) return finish([], total, true, false, rp, from, to);
+      setStatus("work","Found <b>"+total+"</b> changes on "+escapeHtml(canon.base)+"."+'<div class="bar"><i id="pbar"></i></div>');
       var rows=[], i=0;
-      function nextPR(){
-        if(i>=take.length) return finish(rows, total, partial, false, rp, from, to);
-        var it=take[i];
-        return sizePR(rp.owner, rp.repo, it, token).then(function(row){
+      function next(){
+        if(i>=chain.length) return finish(rows, total, false, false, rp, from, to);
+        return sizeChange(rp.owner, rp.repo, chain[i], token).then(function(row){
           rows.push(row); i++;
-          var pb=$("pbar"); if(pb) pb.style.width=Math.round(i/take.length*100)+"%";
-          return nextPR();
+          var pb=$("pbar"); if(pb) pb.style.width=Math.round(i/chain.length*100)+"%";
+          return next();
         }).catch(function(err){
           if(err && err.rate) return finish(rows, total, true, true, rp, from, to);
           throw err;
         });
       }
-      return nextPR();
+      return next();
     });
   }).catch(function(err){
     if(err==="done"){ busy=false; $("run").disabled=false; return; }
@@ -598,11 +559,9 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
   if(partial || rows.length<total){ showFailure(partialFailure(rows.length, total, hitLimit, runHasToken)); return; }
   if(!rows.length){ setStatus("warn","Could not size any pull requests."); return; }
   var read=rows.length;
-  var onLine=rows.filter(function(r){ return onMainLine(r.base, rp.base); });
-  var released=read-onLine.length;
-  rows=onLine.filter(function(r){ return r.loc>0 || r.testLoc>0; });
-  var dropped=onLine.length-rows.length;
-  if(!rows.length){ setStatus("warn","None of the "+read+" pull requests adds code or tests (dependency bumps, docs), so there is nothing to estimate."); return; }
+  rows=rows.filter(function(r){ return r.loc>0 || r.testLoc>0; });
+  var dropped=read-rows.length;
+  if(!rows.length){ setStatus("warn","None of the "+read+" changes adds code or tests (dependency bumps, docs), so there is nothing to estimate."); return; }
 
   var bySize={ S:[], M:[], L:[], XL:[] };
   rows.forEach(function(r){ var e=runHours(r.loc); r.size=tshirt(r.loc); r.hours=e.h; r.outside=e.outside; bySize[r.size].push(r); });
@@ -610,10 +569,9 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
   var lo=sum(rows,0), hi=sum(rows,1);
   var outside=rows.filter(function(r){ return r.outside; }).length;
 
-  var note = "Complete: all "+read+" pull requests merged in the period."+
-    (released ? " "+released+" of them went into release or backport branches and are not counted." : "")+
+  var note = "Complete: all "+read+" changes that landed on "+escapeHtml(rp.base)+" in the period."+
     (dropped ? " "+dropped+" of them add no code or tests (dependency bumps, docs) and are not counted." : "");
-  if(outside) note += "<br>"+outside+" pull request"+(outside>1?"s are":" is")+" over 2,000 lines, past the largest measured change (marked *). "+
+  if(outside) note += "<br>"+outside+" change"+(outside>1?"s are":" is")+" over 2,000 code lines, past the largest measured change (marked *). "+
     (outside>1?"Their":"Its")+" hours are held at the 2,000-line value and may be low.";
   setStatus("work", note);
 
@@ -629,8 +587,8 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
     card("hl","With "+s8.n+" MSL supervisors", wk(s8.weeks)+" weeks", fmtInt(s8.hours)+" hours "+E);
 
   document.querySelector("#history tbody").innerHTML =
-    "<tr><td>Contributors (pull request authors, bots left out)</td><td class='n'>"+team.contributors+"</td><td>"+M+"</td></tr>"+
-    "<tr><td>Reviewers</td>"+(team.reviewers==null?"<td>read only with a token (one more request per pull request)</td><td></td>":"<td class='n'>"+team.reviewers+"</td><td>"+M+"</td>")+"</tr>"+
+    "<tr><td>Contributors (authors of the changes, bots left out)</td><td class='n'>"+team.contributors+"</td><td>"+M+"</td></tr>"+
+    "<tr><td>Reviewers</td>"+(team.reviewers==null?"<td>read only with a token, from the pull requests</td><td></td>":"<td class='n'>"+team.reviewers+"</td><td>"+M+"</td>")+"</tr>"+
     "<tr><td>Changes merged</td><td class='n'>"+rows.length+"</td><td>"+M+"</td></tr>";
 
   // breakdown: Size | PRs | median lines | average days from PR to acceptance
@@ -650,10 +608,10 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
 
   // per-PR table
   rows.sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:b.pr-a.pr; });
-  $("tasksHead").textContent="Pull requests ("+rows.length+")";
+  $("tasksHead").textContent="Changes ("+rows.length+")";
   document.querySelector("#tasks tbody").innerHTML = rows.map(function(r){
     return "<tr><td class='n'>"+r.date+"</td>"+
-      "<td><a href='"+r.url+"' target='_blank' rel='noopener'>#"+r.pr+"</a></td>"+
+      "<td><a href='"+r.url+"' target='_blank' rel='noopener'>"+(r.pr?"#"+r.pr:r.sha.slice(0,7))+"</a></td>"+
       "<td><span class='pill'>"+r.size+"</span></td>"+
       "<td class='n'>"+r.loc+"</td>"+
       "<td class='n'>"+fmtBand(r.hours)+(r.outside?" *":"")+"</td>"+
@@ -667,11 +625,11 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
 // ---- Partial or failed read: say what happened and how to add a read-only key. No hours. ----
 function partialFailure(read, total, hitLimit, hasToken){
   if(hitLimit) return hasToken
-    ? { title:"GitHub's hourly limit for your token is used up.", why:"It ran out after "+read+" of "+total+" pull requests, so there is no estimate: a part of the period would understate the hours. Try again in an hour." }
-    : { title:"GitHub's limit for reading without a token is used up.", why:"Without a token GitHub allows about 60 lookups an hour, one per pull request. It ran out after "+read+" of "+total+" pull requests, so there is no estimate: a part of the period would understate the hours. Try again in an hour, or add a read-only token." };
-  if(hasToken && total>GQL_CAP) return { title:"This period has more than "+GQL_CAP.toLocaleString("en-US")+" pull requests.", why:"The tool reads at most "+GQL_CAP.toLocaleString("en-US")+" pull requests per run ("+total.toLocaleString("en-US")+" found), so there is no estimate. Pick a shorter period." };
-  if(!hasToken && total>55) return { title:"This period has "+total+" pull requests: too many to read without a token.", why:"Without a token GitHub allows about 60 lookups an hour, enough for about 55 pull requests, so there is no estimate. Add a read-only token, or pick a shorter period." };
-  return { title:"GitHub returned "+read+" of "+total+" pull requests.", why:"The read is incomplete, so there is no estimate. Try again"+(hasToken?"":", or add a read-only token")+"." };
+    ? { title:"GitHub's hourly limit for your token is used up.", why:"It ran out after "+read+" of "+total+" changes, so there is no estimate: a part of the period would understate the hours. Try again in an hour." }
+    : { title:"GitHub's limit for reading without a token is used up.", why:"Without a token GitHub allows about 60 lookups an hour, one per change. It ran out after "+read+" of "+total+" changes, so there is no estimate: a part of the period would understate the hours. Try again in an hour, or add a read-only token." };
+  if(hasToken && total>GQL_CAP) return { title:"This period has more than "+GQL_CAP.toLocaleString("en-US")+" changes.", why:"The tool reads at most "+GQL_CAP.toLocaleString("en-US")+" changes per run ("+total.toLocaleString("en-US")+" found), so there is no estimate. Pick a shorter period." };
+  if(!hasToken && total>50) return { title:"This period has "+total+" changes: too many to read without a token.", why:"Without a token GitHub allows about 60 lookups an hour, enough for about 50 changes, so there is no estimate. Add a read-only token, or pick a shorter period." };
+  return { title:"GitHub returned "+read+" of "+total+" changes.", why:"The read is incomplete, so there is no estimate. Try again"+(hasToken?"":", or add a read-only token")+"." };
 }
 function errorFailure(err, hasToken){
   var st=err && err.status, m=(err && err.message) || "";
@@ -718,11 +676,11 @@ function escapeHtml(s){ return (s||"").replace(/[&<>"]/g,function(c){ return {"&
 function csvCell(s){ s=String(s==null?"":s); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }
 $("export").addEventListener("click", function(){
   if(!lastRows.length) return;   // emptied by showFailure: only a complete read is exported
-  var head=["PR date","PR number","PR URL","Size","Code lines","Test lines","All lines added","AI-MSL hours (low)","AI-MSL hours (high)","Over 2000 lines","Opened","Days from PR to acceptance","Title"];
+  var head=["Date","Commit","PR number","Link","Size","Code lines","Test lines","All lines added","AI-MSL hours (low)","AI-MSL hours (high)","Over 2000 lines","Opened","Days from PR to acceptance","Title"];
   var lines=[head.map(csvCell).join(",")];
   lastRows.forEach(function(r){
     var dd=(r.created&&r.merged)?Math.round((Date.parse(r.merged)-Date.parse(r.created))/864e5*10)/10:"";
-    lines.push([r.date,r.pr,r.url,r.size,r.loc,r.testLoc,r.allLoc,r.hours[0],r.hours[1],r.outside?"yes":"",(r.created||"").slice(0,10),dd,r.title].map(csvCell).join(","));
+    lines.push([r.date,r.sha,r.pr||"",r.url,r.size,r.loc,r.testLoc,r.allLoc,r.hours[0],r.hours[1],r.outside?"yes":"",(r.created||"").slice(0,10),dd,r.title].map(csvCell).join(","));
   });
   var blob=new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
   var url=URL.createObjectURL(blob);

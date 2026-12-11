@@ -13,7 +13,8 @@ const calc = read("web/calculator.html");
 const between = (s, a, b) => s.slice(s.indexOf(a), s.indexOf(b));
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(between(report, "var FIXED", "// Safety ceiling"), ctx);
+vm.runInContext(between(report, "var FIXED", "// ---- tiny DOM helpers"), ctx);
+vm.runInContext(between(report, "// A change is one commit on the main line", "// Safety ceiling"), ctx);
 vm.runInContext(between(report, "function parseRepo", "function gh("), ctx);
 vm.runInContext(between(report, "function periodDates", "// ---- public / private"), ctx);
 vm.runInContext(between(report, "// ---- Partial or failed read", "function showFailure"), ctx);
@@ -83,7 +84,7 @@ test("a partial or failed read gives no hours", () => {
 
 test("failure messages name what went wrong", () => {
   assert.match(ctx.partialFailure(30, 120, true, false).title, /without a token is used up/);
-  assert.match(ctx.partialFailure(0, 120, false, false).title, /120 pull requests: too many to read without a token/);
+  assert.match(ctx.partialFailure(0, 120, false, false).title, /120 changes: too many to read without a token/);
   assert.match(ctx.partialFailure(2000, 2500, false, true).title, /more than 2,000/);
   assert.match(ctx.errorFailure({ status: 404 }, false).title, /not found/);
   assert.match(ctx.errorFailure({ status: 401 }, true).title, /did not accept the token/);
@@ -135,11 +136,11 @@ test("supervisors: 45% less per doubling, weeks at 40 hours", () => {
 });
 
 test("team history: people only, reviewers only when read, days to acceptance by size", () => {
-  const pr = (loc, author, reviewers, created, merged) => ({ loc, author, reviewers, created, merged });
+  const pr = (loc, people, reviewers, created, merged) => ({ loc, people, reviewers, created, merged });
   const rows = [
-    pr(10, "ann", ["bob", "Cy"], "2026-11-01T00:00:00Z", "2026-11-02T00:00:00Z"),
-    pr(20, "Ann", ["bob"], "2026-11-01T00:00:00Z", "2026-11-04T00:00:00Z"),
-    pr(500, "bob", [], "2026-11-01T00:00:00Z", "2026-11-01T12:00:00Z"),
+    pr(10, [["ann@corp.com", "Ann"]], ["bob", "Cy"], "2026-11-01T00:00:00Z", "2026-11-02T00:00:00Z"),
+    pr(20, [["1+ann@users.noreply.github.com", "Ann"], ["49699333+dependabot[bot]@users.noreply.github.com", "dependabot[bot]"]], ["bob"], "2026-11-01T00:00:00Z", "2026-11-04T00:00:00Z"),
+    pr(500, [["bob@corp.com", "bob"]], [], "2026-11-01T00:00:00Z", "2026-11-01T12:00:00Z"),
   ];
   const t = ctx.teamHistory(rows);
   assert.equal(t.contributors, 2);
@@ -148,6 +149,8 @@ test("team history: people only, reviewers only when read, days to acceptance by
   assert.equal(t.avgDaysToAcceptance.L, 0.5);
   assert.equal(t.avgDaysToAcceptance.XL, null);
   rows[2].reviewers = null;
+  assert.equal(ctx.teamHistory(rows).reviewers, 2, "a commit with no pull request does not hide the reviewers of the rest");
+  rows.forEach((r) => { r.reviewers = null; });
   assert.equal(ctx.teamHistory(rows).reviewers, null, "reviews not read on the no-token path");
 });
 
@@ -163,7 +166,7 @@ test("the report leads with the client summary and reads what it needs", () => {
   const order = ['id="sumgrid"', 'id="history"', 'id="breakdown"', 'id="mslest"', 'id="sup"', 'id="notes"', 'id="tasks"'];
   const at = order.map((s) => report.indexOf(s));
   assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), `order ${at}`);
-  assert.match(report, /createdAt mergedAt updatedAt author\{ login __typename \} reviews\(first:50\)/);
+  assert.match(report, /associatedPullRequests\(first:1\)\{ nodes\{ number title url createdAt mergedAt author\{ login __typename \} reviews\(first:50\)/);
   assert.match(report, /var OUTLOOK = \{ RANGE_PCT:0\.09, DOUBLING_CUT:0\.45, HOURS_PER_WEEK:40/);
 });
 
@@ -179,20 +182,37 @@ test("shared cases with the plugin: classes, sizes and hours", () => {
   }
 });
 
-test("lines by class; pull requests without code or tests are not counted", () => {
+test("lines by class; changes without code or tests are not counted", () => {
   const c = ctx.lineCounts([{ path: "src/a.ts", additions: 40 }, { path: "src/a.test.ts", additions: 30 },
     { path: "package-lock.json", additions: 900 }, { path: "README.md", additions: 5 }]);
   assert.deepEqual({ ...c }, { code: 40, test: 30, other: 5, skip: 900, all: 975 });
   const fin = between(report, "function finish(", "function partialFailure");
-  assert.match(fin, /rows=onLine\.filter\(function\(r\)\{ return r\.loc>0 \|\| r\.testLoc>0; \}\);/);
-  assert.match(report, /type:pr is:merged base:"\+base\+" merged:/);
-  assert.match(report, /var base="repo:"\+owner\+"\/"\+repo\+" is:pr is:merged";/);
+  assert.match(fin, /rows=rows\.filter\(function\(r\)\{ return r\.loc>0 \|\| r\.testLoc>0; \}\);/);
 });
 
-test("main line: the default branch and stacked feature branches count, release branches do not", () => {
-  for (const b of ["main", "drew/source-vars-1", "claude/filter-keys-fetch-limit", "feature/x", "sql-dashboard-variables", "timezone-selector"])
-    assert.equal(ctx.onMainLine(b, "main"), true, b);
-  for (const b of ["release-11.3.0", "release/2.1", "v11.0.x", "v2-10-test", "v3-0-stable", "stable/1.2", "backport/24.8/123", "hotfix-1", "1.4", "24.8"])
-    assert.equal(ctx.onMainLine(b, "main"), false, b);
-  assert.equal(ctx.onMainLine("develop", "develop"), true);
+// The same unit as the plugin: commits on the first-parent line of the default branch, by commit date in UTC.
+test("main line: first-parent commits in the period, merged branches not walked", () => {
+  const c = (sha, date, ...parents) => ({ sha, date, parents });
+  const list = [
+    c("m3", "2026-12-07T01:00:00Z", "m2"),              // after the period
+    c("m2", "2026-12-06T23:00:00Z", "m1", "f2"),        // a merge commit: counted once
+    c("f2", "2026-12-05T00:00:00Z", "f1"),              // on the merged branch: not walked
+    c("m1", "2026-11-01T00:00:00+05:00", "m0"),
+    c("f1", "2026-11-02T00:00:00Z", "m0"),
+    c("m0", "2026-09-06T23:59:59Z", "root"),            // before the period
+  ];
+  assert.deepEqual(Array.from(ctx.firstParentChain(list, "2026-09-07", "2026-12-06"), (x) => x.sha), ["m2", "m1"]);
+  assert.equal(ctx.prNumber("fix: keep column names (#3451)\n\nbody"), 3451);
+  assert.equal(ctx.prNumber("Merge pull request #12 from a/b"), 12);
+  assert.equal(ctx.prNumber("chore: bump"), null);
+});
+
+test("contributors: the plugin's rule", () => {
+  assert.equal(ctx.countPeople([
+    ["ann@corp.com", "Ann Lee"], ["123+annlee@users.noreply.github.com", "Ann Lee"],
+    ["bob@corp.com", "bob"], ["456+bob@users.noreply.github.com", "Robert"],
+    ["49699333+dependabot[bot]@users.noreply.github.com", "dependabot[bot]"],
+    ["41898282+github-actions[bot]@users.noreply.github.com", "github-actions[bot]"],
+    ["cy@corp.com", "Cy"],
+  ]), 3);
 });
