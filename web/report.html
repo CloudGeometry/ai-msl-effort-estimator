@@ -624,7 +624,7 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
   // summary cards: changes, the team, MSL, MSL with 8 supervisors
   $("sumgrid").innerHTML =
     card("","Changes in the period", rows.length, sizesLine+" "+M) +
-    card("","Your team", weeks+" weeks", team.contributors+" contributors"+(team.reviewers==null?"":", "+team.reviewers+" reviewers")+" "+M) +
+    card("","Your team", weeks+" weeks", team.contributors+(team.contributors===1?" contributor":" contributors")+(team.reviewers==null?"":", "+team.reviewers+" reviewers")+" "+M) +
     card("hl","With MSL", fmtInt(est.range)+" h", "MSL time plus supervisor time "+E) +
     card("hl","With "+s8.n+" MSL supervisors", wk(s8.weeks)+" weeks", fmtInt(s8.hours)+" hours "+E);
 
