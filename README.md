@@ -34,7 +34,7 @@ Open http://localhost:8000/. The home page opens the report. Keep the terminal o
 
 ## The summary
 
-The summary is the same on the website and in the Claude Code plugin: one file renders it in both (`web/summary.js` here, `src/summary.cjs` in the plugin), and both test it against the same cases. It has seven numbered blocks under six cards. Every figure says its basis: **Measured** (counted from git or GitHub) or **Estimated** (calculated). A figure a tool cannot measure says so and is never guessed.
+The summary is the same on the website and in the Claude Code plugin: one file renders it in both (`web/summary.js` here, `src/summary.cjs` in the plugin), and both test it against the same cases. It has seven numbered blocks under six cards. Every figure says its basis: **Measured** (counted from git or GitHub) or **Estimated** (calculated). A figure a tool cannot measure is left out (no card, row or block for it) and never guessed; the blocks that remain are numbered in order.
 
 | Block | What it shows |
 |---|---|

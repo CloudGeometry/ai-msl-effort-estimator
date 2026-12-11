@@ -2,7 +2,7 @@
 // (src/summary.cjs) and on the website (web/summary.js), so both show the same blocks,
 // the same scores and the same words. It reads nothing and loads nothing; it turns
 // figures into HTML or Markdown. Each tool fills in what it can measure; a figure it
-// cannot measure is shown as not measured, never guessed.
+// cannot measure is left out, never guessed.
 //
 // Input, d:
 //   repo, ref, from, to          "owner/name", the line of history, the window (YYYY-MM-DD)
@@ -125,104 +125,127 @@
   }
 
   // ---- HTML (the layout of the agreed report format) ----
+  // A figure a tool cannot measure is left out: no card, row or block for it, and the
+  // blocks that remain are numbered in order.
   var B = { M: '<span class="b m">Measured</span>', E: '<span class="b e">Estimated</span>' };
-  function scoreKpi(label, s, sub) {
-    return '<div class="kpi"><div class="label">' + label + '</div><div class="value">' + (s == null ? "n/a" : s + '<span class="of"> / 10</span>') + "</div>" +
-      (s == null ? "" : '<div class="bar"><i style="width:' + s * 10 + '%"></i></div>') + '<div class="sub">' + sub + "</div>" +
-      (s == null ? "" : '<div class="sub">' + B.E + "</div>") + "</div>";
+  function parts(d) {
+    var w = words(d), t = d.team, miss = d.missing || "not measured";
+    var dims = w.dims.filter(function (x) { return x[1] != null; });
+    var factors = w.factors.filter(function (x) { return x[2] !== miss; });
+    return { w: w, t: t, dims: dims, factors: factors,
+      showC: dims.length > 0, showR: factors.length > 0, showDays: !!t.days,
+      notes: w.notes.filter(function (x, i) { return i !== 5 || w.c.score != null || w.rd.score != null; }) };
   }
   function html(d) {
-    var w = words(d), t = d.team, s8 = d.supervisors[d.supervisors.length - 1], top = d.supervisors[0];
+    var P = parts(d), w = P.w, t = P.t, s8 = d.supervisors[d.supervisors.length - 1], top = d.supervisors[0], k = 0;
     var tr = function (cells, cls) { return "<tr" + (cls ? ' class="' + cls + '"' : "") + ">" + cells.map(function (c) { return "<td" + (c[1] ? ' class="' + c[1] + '"' : "") + ">" + c[0] + "</td>"; }).join("") + "</tr>"; };
     var pct = function (x, of) { return of ? Math.max(1, Math.round(x / of * 100)) : 0; };
-    var miss = function (x) { return '<span class="muted">' + esc(x) + "</span>"; };
+    var h2 = function (x) { k++; return "<h2>" + k + ". " + esc(x) + "</h2>"; };
+    var kpi = function (cls, label, value, subs) { return '<div class="kpi' + (cls ? " " + cls : "") + '"><div class="label">' + esc(label) + '</div><div class="value">' + value + "</div>" + subs.map(function (s) { return '<div class="sub">' + s + "</div>"; }).join("") + "</div>"; };
+    var score = function (s) { return s == null ? "" : '<div class="score"><span class="big">' + s + '</span><span class="of">/ 10</span>' + B.E + "</div>"; };
+    var cards = [];
+    if (w.c.score != null) cards.push('<div class="kpi"><div class="label">Project complexity</div><div class="value">' + w.c.score + '<span class="of"> / 10</span></div><div class="bar"><i style="width:' + w.c.score * 10 + '%"></i></div><div class="sub">size, code complexity, coupling</div><div class="sub">' + B.E + "</div></div>");
+    if (w.rd.score != null) cards.push('<div class="kpi"><div class="label">Readiness for AI development</div><div class="value">' + w.rd.score + '<span class="of"> / 10</span></div><div class="bar"><i style="width:' + w.rd.score * 10 + '%"></i></div><div class="sub">hotspots, debt, tests, ownership</div><div class="sub">' + B.E + "</div></div>");
+    cards.push(kpi("", w.changesIn, fmt(w.n), [w.sizesLine, B.M]));
+    if (t.weeks != null) cards.push(kpi("", "Your team", t.weeks + " weeks", [w.teamLine, B.M]));
+    cards.push(kpi("hl", "With MSL", range(d.msl.range) + " h", ["MSL time plus supervisor time", B.E]));
+    cards.push(kpi("hl", "With " + s8.n + " MSL supervisors", wk(s8.weeks) + " weeks", [range(s8.hours) + " hours", B.E]));
     var o = [];
     o.push('<div class="mslsum">');
     o.push("<h1>" + esc(w.title) + "</h1>");
     o.push('<p class="lede">' + esc(w.lede) + "<code>" + esc(d.ref) + "</code>" + esc(w.ledeEnd) + "</p>");
-    o.push('<div class="note"><b>Basis.</b> Every figure carries its basis: ' + B.M + " counted from git or GitHub, " + B.E + " calculated by the estimator. A figure this tool cannot measure says so.</div>");
-    o.push('<div class="kpis six">');
-    o.push(scoreKpi("Project complexity", w.c.score, "size, code complexity, coupling"));
-    o.push(scoreKpi("Readiness for AI development", w.rd.score, "hotspots, debt, tests, ownership"));
-    o.push('<div class="kpi"><div class="label">' + esc(w.changesIn) + '</div><div class="value">' + fmt(w.n) + '</div><div class="sub">' + w.sizesLine + '</div><div class="sub">' + B.M + "</div></div>");
-    o.push('<div class="kpi"><div class="label">Your team</div><div class="value">' + (t.weeks == null ? "n/a" : t.weeks + " weeks") + '</div><div class="sub">' + w.teamLine + '</div><div class="sub">' + B.M + "</div></div>");
-    o.push('<div class="kpi hl"><div class="label">With MSL</div><div class="value">' + range(d.msl.range) + ' h</div><div class="sub">MSL time plus supervisor time</div><div class="sub">' + B.E + "</div></div>");
-    o.push('<div class="kpi hl"><div class="label">With ' + s8.n + ' MSL supervisors</div><div class="value">' + wk(s8.weeks) + ' weeks</div><div class="sub">' + range(s8.hours) + ' hours</div><div class="sub">' + B.E + "</div></div>");
-    o.push("</div>");
+    o.push('<div class="note"><b>Basis.</b> Every figure carries its basis: ' + B.M + " counted from git or GitHub, " + B.E + " calculated by the estimator.</div>");
+    o.push('<div class="kpis' + (cards.length % 3 ? "" : " six") + '">', cards.join("\n"), "</div>");
 
-    o.push("<h2>1. Project complexity</h2>", '<div class="card">');
-    o.push('<div class="score"><span class="big">' + (w.c.score == null ? "n/a" : w.c.score) + '</span><span class="of">' + (w.c.score == null ? "" : "/ 10") + "</span>" + (w.c.score == null ? "" : B.E) + "</div>");
-    o.push('<div class="tablewrap"><table><tr><th>Dimension</th><th>Score</th><th>Based on</th><th>Basis (data, score)</th></tr>');
-    w.dims.forEach(function (x) { o.push(tr([[x[0]], [x[1] == null ? "n/a" : x[1] + " / 10", "num"], [x[1] == null ? miss(x[2]) : esc(x[2])], [x[1] == null ? "" : B.M + " " + B.E]])); });
-    o.push("</table></div>", '<p class="cta">For more detail, run our Optimization Discovery.</p>', "</div>");
+    if (P.showC) {
+      o.push(h2("Project complexity"), '<div class="card">', score(w.c.score));
+      o.push('<div class="tablewrap"><table><tr><th>Dimension</th><th>Score</th><th>Based on</th><th>Basis (data, score)</th></tr>');
+      P.dims.forEach(function (x) { o.push(tr([[x[0]], [x[1] + " / 10", "num"], [esc(x[2])], [B.M + " " + B.E]])); });
+      o.push("</table></div>", '<p class="cta">For more detail, run our Optimization Discovery.</p>', "</div>");
+    }
+    if (P.showR) {
+      o.push(h2("Readiness for AI development"), '<div class="card">', score(w.rd.score));
+      o.push('<div class="tablewrap"><table><tr><th>Factor</th><th>Finding</th><th>Basis</th></tr>');
+      P.factors.forEach(function (x) { o.push(tr([[x[0]], [esc(x[2])], [B.M]])); });
+      o.push("</table></div>", '<p class="cta">Check more in our optimization assessment.</p>', "</div>");
+    }
 
-    o.push("<h2>2. Readiness for AI development</h2>", '<div class="card">');
-    o.push('<div class="score"><span class="big">' + (w.rd.score == null ? "n/a" : w.rd.score) + '</span><span class="of">' + (w.rd.score == null ? "" : "/ 10") + "</span>" + (w.rd.score == null ? "" : B.E) + "</div>");
-    o.push('<div class="tablewrap"><table><tr><th>Factor</th><th>Finding</th><th>Basis</th></tr>');
-    w.factors.forEach(function (x) { var measured = x[2] !== (d.missing || "not measured"); o.push(tr([[x[0]], [measured ? esc(x[2]) : miss(x[2])], [measured ? B.M : ""]])); });
-    o.push("</table></div>", '<p class="cta">Check more in our optimization assessment.</p>', "</div>");
+    var hist = [kpi("", "Contributors", fmt(t.contributors), ["authors of the changes, bots left out", B.M])];
+    if (t.reviewers != null) hist.push(kpi("", "Reviewers", fmt(t.reviewers), [B.M]));
+    hist.push(kpi("", "Changes merged", fmt(w.n), [B.M]));
+    o.push(h2(w.history), '<div class="kpis three">', hist.join("\n"), "</div>");
+    if (P.showDays) {
+      o.push('<div class="card"><div class="tablewrap"><table><tr><th>Size</th><th>Changes</th><th>Average time from pull request to acceptance</th><th>Basis</th></tr>');
+      SIZES.forEach(function (s) { var x = t.days[s]; o.push(tr([['<span class="pill">' + s + "</span>"], [fmt(d.sizes[s].n), "num"], [x == null ? "" : x.toFixed(1) + " days", "num"], [x == null ? "" : B.M]])); });
+      o.push("</table></div></div>");
+    }
 
-    o.push("<h2>3. " + esc(w.history) + "</h2>", '<div class="kpis three">');
-    o.push('<div class="kpi"><div class="label">Contributors</div><div class="value">' + fmt(t.contributors) + '</div><div class="sub">authors of the changes, bots left out</div><div class="sub">' + B.M + "</div></div>");
-    o.push('<div class="kpi"><div class="label">Reviewers</div><div class="value">' + (t.reviewers == null ? "n/a" : fmt(t.reviewers)) + '</div><div class="sub">' + (t.reviewers == null ? esc(t.needs) : B.M) + "</div></div>");
-    o.push('<div class="kpi"><div class="label">Changes merged</div><div class="value">' + fmt(w.n) + '</div><div class="sub">' + B.M + "</div></div>");
-    o.push("</div>", '<div class="card"><div class="tablewrap"><table><tr><th>Size</th><th>Changes</th><th>Average time from pull request to acceptance</th><th>Basis</th></tr>');
-    SIZES.forEach(function (s, i) { var x = t.days ? t.days[s] : null; o.push(tr([['<span class="pill">' + s + "</span>"], [fmt(d.sizes[s].n), "num"], [x == null ? (t.days || i ? "" : miss(t.needs)) : x.toFixed(1) + " days", x == null ? "" : "num"], [x == null ? "" : B.M]])); });
-    o.push("</table></div></div>");
-
-    o.push("<h2>4. " + esc(w.bySize) + "</h2>", '<div class="card">');
+    o.push(h2(w.bySize), '<div class="card">');
     o.push('<div class="stack" aria-hidden="true">' + SIZES.map(function (s, i) { var p = w.n ? d.sizes[s].n / w.n * 100 : 0; return p ? '<i class="' + ["s", "mm", "l", "xl"][i] + '" style="width:' + p.toFixed(1) + '%">' + (p >= 5 ? s : "") + "</i>" : ""; }).join("") + "</div>");
     o.push('<div class="tablewrap"><table><tr><th>Size</th><th>Changes</th><th>Median code lines</th><th>Basis</th></tr>');
     SIZES.forEach(function (s) { o.push(tr([['<span class="pill">' + s + "</span>"], [fmt(d.sizes[s].n), "num"], [d.sizes[s].median == null ? "" : fmt(d.sizes[s].median), "num"], [B.M]])); });
     o.push(tr([["Total"], [fmt(w.n), "num"], [""], [""]], "total"), "</table></div></div>");
 
-    o.push("<h2>5. MSL estimate</h2>", '<div class="card hero"><p>If those changes were developed with MSL, that would take</p>');
+    o.push(h2("MSL estimate"), '<div class="card hero"><p>If those changes were developed with MSL, that would take</p>');
     o.push('<div class="range">' + range(d.msl.range) + ' hours</div><p class="muted">MSL time plus supervisor time. ' + B.E + "</p></div>");
+    var est = k;
 
-    o.push("<h2>6. MSL supervisors</h2>", '<div class="card"><div class="tablewrap"><table><tr><th>MSL supervisors</th><th>Hours</th><th>Calendar weeks</th><th></th><th>Basis</th></tr>');
+    o.push(h2("MSL supervisors"), '<div class="card"><div class="tablewrap"><table><tr><th>MSL supervisors</th><th>Hours</th><th>Calendar weeks</th><th></th><th>Basis</th></tr>');
     d.supervisors.forEach(function (x, i) { o.push(tr([[String(x.n), "num"], [range(x.hours), "num"], [wk(x.weeks), "num"], ['<i style="width:' + pct(x.weeks[1], top.weeks[1]) + '%"></i>', "barcell"], [B.E]], i === d.supervisors.length - 1 ? "best" : "")); });
-    o.push(tr([["Your team"], [""], [t.weeks == null ? "n/a" : String(t.weeks), "num"], [t.weeks == null ? "" : '<i class="team" style="width:' + pct(t.weeks, top.weeks[1]) + '%"></i>', "barcell"], [B.M]], "ref"));
+    if (t.weeks != null) o.push(tr([["Your team"], [""], [String(t.weeks), "num"], ['<i class="team" style="width:' + pct(t.weeks, top.weeks[1]) + '%"></i>', "barcell"], [B.M]], "ref"));
     o.push('</table></div><p class="muted">' + esc(w.weeksNote) + "</p></div>");
 
-    o.push("<h2>7. Notes</h2>", '<div class="card"><ul>' + w.notes.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>");
+    o.push(h2("Notes"), '<div class="card"><ul>' + P.notes.map(function (x) { return "<li>" + esc(x.replace("in section 5", "in section " + est)) + "</li>"; }).join("") + "</ul></div>");
     o.push("</div>");
     return o.join("\n");
   }
 
   // ---- Markdown, the same blocks ----
   function md(d) {
-    var w = words(d), t = d.team, s8 = d.supervisors[d.supervisors.length - 1];
-    var sc = function (s) { return s == null ? "n/a" : "**" + s + " / 10**"; };
+    var P = parts(d), w = P.w, t = P.t, s8 = d.supervisors[d.supervisors.length - 1], k = 0;
+    var h2 = function (x) { k++; return "## " + k + ". " + x; };
     var L = [];
     L.push("# " + w.title, "", w.lede + "`" + d.ref + "`" + w.ledeEnd, "",
-      "> **Basis.** Every figure carries its basis: **Measured**, counted from git or GitHub; **Estimated**, calculated by the estimator. A figure this tool cannot measure says so.", "",
-      "| | Value | Detail | Basis |", "|---|---|---|---|",
-      "| Project complexity | " + sc(w.c.score) + " | size, code complexity, coupling | " + (w.c.score == null ? "" : "Estimated") + " |",
-      "| Readiness for AI development | " + sc(w.rd.score) + " | hotspots, debt, tests, ownership | " + (w.rd.score == null ? "" : "Estimated") + " |",
-      "| " + w.changesIn + " | **" + fmt(w.n) + "** | " + w.sizesLine + " | Measured |",
-      "| Your team | **" + (t.weeks == null ? "n/a" : t.weeks + " weeks") + "** | " + w.teamLine + " | Measured |",
-      "| With MSL | **" + range(d.msl.range) + " h** | MSL time plus supervisor time | Estimated |",
-      "| With " + s8.n + " MSL supervisors | **" + wk(s8.weeks) + " weeks** | " + range(s8.hours) + " hours | Estimated |", "",
-      "## 1. Project complexity", "", w.c.score == null ? "**n/a**" : "**" + w.c.score + " / 10** (Estimated)", "",
-      "| Dimension | Score | Based on | Basis (data, score) |", "|---|---|---|---|");
-    w.dims.forEach(function (x) { L.push("| " + x[0] + " | " + (x[1] == null ? "n/a" : x[1] + " / 10") + " | " + x[2] + " | " + (x[1] == null ? "" : "Measured, Estimated") + " |"); });
-    L.push("", "For more detail, run our Optimization Discovery.", "", "## 2. Readiness for AI development", "", w.rd.score == null ? "**n/a**" : "**" + w.rd.score + " / 10** (Estimated)", "",
-      "| Factor | Finding | Basis |", "|---|---|---|");
-    w.factors.forEach(function (x) { L.push("| " + x[0] + " | " + x[2] + " | " + (x[2] !== (d.missing || "not measured") ? "Measured" : "") + " |"); });
-    L.push("", "Check more in our optimization assessment.", "", "## 3. " + w.history, "", "| | Value | Basis |", "|---|---|---|",
-      "| Contributors (authors of the changes, bots left out) | " + fmt(t.contributors) + " | Measured |",
-      "| Reviewers | " + (t.reviewers == null ? t.needs : fmt(t.reviewers)) + " | " + (t.reviewers == null ? "" : "Measured") + " |",
-      "| Changes merged | " + fmt(w.n) + " | Measured |", "",
-      "| Size | Changes | Average time from pull request to acceptance | Basis |", "|---|---|---|---|");
-    SIZES.forEach(function (s, i) { var x = t.days ? t.days[s] : null; L.push("| " + s + " | " + fmt(d.sizes[s].n) + " | " + (x == null ? (t.days || i ? "" : t.needs) : x.toFixed(1) + " days") + " | " + (x == null ? "" : "Measured") + " |"); });
-    L.push("", "## 4. " + w.bySize, "", "| Size | Changes | Median code lines | Basis |", "|---|---|---|---|");
+      "> **Basis.** Every figure carries its basis: **Measured**, counted from git or GitHub; **Estimated**, calculated by the estimator.", "",
+      "| | Value | Detail | Basis |", "|---|---|---|---|");
+    if (w.c.score != null) L.push("| Project complexity | **" + w.c.score + " / 10** | size, code complexity, coupling | Estimated |");
+    if (w.rd.score != null) L.push("| Readiness for AI development | **" + w.rd.score + " / 10** | hotspots, debt, tests, ownership | Estimated |");
+    L.push("| " + w.changesIn + " | **" + fmt(w.n) + "** | " + w.sizesLine + " | Measured |");
+    if (t.weeks != null) L.push("| Your team | **" + t.weeks + " weeks** | " + w.teamLine + " | Measured |");
+    L.push("| With MSL | **" + range(d.msl.range) + " h** | MSL time plus supervisor time | Estimated |",
+      "| With " + s8.n + " MSL supervisors | **" + wk(s8.weeks) + " weeks** | " + range(s8.hours) + " hours | Estimated |");
+    if (P.showC) {
+      L.push("", h2("Project complexity"), "");
+      if (w.c.score != null) L.push("**" + w.c.score + " / 10** (Estimated)", "");
+      L.push("| Dimension | Score | Based on | Basis (data, score) |", "|---|---|---|---|");
+      P.dims.forEach(function (x) { L.push("| " + x[0] + " | " + x[1] + " / 10 | " + x[2] + " | Measured, Estimated |"); });
+      L.push("", "For more detail, run our Optimization Discovery.");
+    }
+    if (P.showR) {
+      L.push("", h2("Readiness for AI development"), "");
+      if (w.rd.score != null) L.push("**" + w.rd.score + " / 10** (Estimated)", "");
+      L.push("| Factor | Finding | Basis |", "|---|---|---|");
+      P.factors.forEach(function (x) { L.push("| " + x[0] + " | " + x[2] + " | Measured |"); });
+      L.push("", "Check more in our optimization assessment.");
+    }
+    L.push("", h2(w.history), "", "| | Value | Basis |", "|---|---|---|",
+      "| Contributors (authors of the changes, bots left out) | " + fmt(t.contributors) + " | Measured |");
+    if (t.reviewers != null) L.push("| Reviewers | " + fmt(t.reviewers) + " | Measured |");
+    L.push("| Changes merged | " + fmt(w.n) + " | Measured |");
+    if (P.showDays) {
+      L.push("", "| Size | Changes | Average time from pull request to acceptance | Basis |", "|---|---|---|---|");
+      SIZES.forEach(function (s) { var x = t.days[s]; L.push("| " + s + " | " + fmt(d.sizes[s].n) + " | " + (x == null ? "" : x.toFixed(1) + " days") + " | " + (x == null ? "" : "Measured") + " |"); });
+    }
+    L.push("", h2(w.bySize), "", "| Size | Changes | Median code lines | Basis |", "|---|---|---|---|");
     SIZES.forEach(function (s) { L.push("| " + s + " | " + fmt(d.sizes[s].n) + " | " + (d.sizes[s].median == null ? "" : fmt(d.sizes[s].median)) + " | Measured |"); });
-    L.push("| **Total** | **" + fmt(w.n) + "** | | |", "", "## 5. MSL estimate", "", "If those changes were developed with MSL, that would take", "",
-      "**" + range(d.msl.range) + " hours**", "", "MSL time plus supervisor time. (Estimated)", "", "## 6. MSL supervisors", "",
-      "| MSL supervisors | Hours | Calendar weeks | Basis |", "|---|---|---|---|");
+    L.push("| **Total** | **" + fmt(w.n) + "** | | |", "", h2("MSL estimate"), "", "If those changes were developed with MSL, that would take", "",
+      "**" + range(d.msl.range) + " hours**", "", "MSL time plus supervisor time. (Estimated)", "");
+    var est = k;
+    L.push(h2("MSL supervisors"), "", "| MSL supervisors | Hours | Calendar weeks | Basis |", "|---|---|---|---|");
     d.supervisors.forEach(function (x) { L.push("| " + x.n + " | " + range(x.hours) + " | " + wk(x.weeks) + " | Estimated |"); });
-    L.push("| Your team | | " + (t.weeks == null ? "n/a" : t.weeks) + " | Measured |", "", w.weeksNote, "", "## 7. Notes", "");
-    w.notes.forEach(function (x) { L.push("- " + x); });
+    if (t.weeks != null) L.push("| Your team | | " + t.weeks + " | Measured |");
+    L.push("", w.weeksNote, "", h2("Notes"), "");
+    P.notes.forEach(function (x) { L.push("- " + x.replace("in section 5", "in section " + est)); });
     return L.join("\n") + "\n";
   }
 
