@@ -2,7 +2,7 @@
 
 A small website that runs on your own computer. Paste a link to a GitHub repository and pick a period (the last 1, 3 or 6 months): it reads the pull requests merged in that period from GitHub and estimates how long each one would take as a clean AI-MSL run, with a total for the period.
 
-- `web/report.html`: the repository report. A table of every pull request with its size, lines and hours, a breakdown by size, a total, and a CSV export.
+- `web/report.html`: the repository report. A summary in the client's terms (changes by size, the team, one MSL estimate range, MSL supervisors), the team's history in the period, a table of every pull request with its size, lines and hours, and a CSV export.
 - `web/calculator.html`: pick a change size and see the AI-MSL run time next to how long a human team took on changes of that size. Needs no GitHub access.
 
 There is no AI model in the calculation and nothing to configure: no API key and no environment variables. The page does plain arithmetic on hours measured on finished AI-MSL runs. "AI-MSL" in the name is what is estimated, not what does the estimating.
@@ -32,6 +32,21 @@ Open http://localhost:8000/. The home page opens the report. Keep the terminal o
 
 **No estimate from a partial read.** When the read does not get every pull request in the period (the hourly limit runs out, the period has more than about 55 pull requests without a token or more than 2,000 with one, the repository is not found or private, the token is refused, or GitHub cannot be reached), the page shows no hours and no export. It says what happened and how to add a read-only token. Create a fine-grained token on GitHub (Settings, Developer settings, Personal access tokens) with read-only access to Contents and Pull requests, and a short expiration. The token is used only for requests to `api.github.com` from your browser and is never stored.
 
+## The summary
+
+Every figure says its basis: **Measured** (read from GitHub) or **Estimated** (calculated).
+
+| Block | What it shows |
+|---|---|
+| Summary | changes in the period by size, your team (weeks in the period, contributors, reviewers), the MSL estimate, the weeks with 8 MSL supervisors |
+| Project history | contributors (distinct pull request authors) and reviewers (distinct people who reviewed), bots left out. Reviewers are read only with a token: without one, each pull request would need one more request |
+| Changes by size | pull requests, median lines and the average days from opening a pull request to its merge, for S, M, L and XL |
+| MSL estimate | one range for all pull requests: the midpoint of each one's calibrated range (geometric mean, as the calibration is on a log scale), summed, plus or minus 9%. Max minus min stays under 20% of min. The full calibrated range per pull request is in the table and the CSV |
+| MSL supervisors | hours and calendar weeks with 1, 2, 4 and 8 supervisors. One supervisor equals the MSL estimate; each doubling cuts the time by 45%, a working assumption that is not measured yet. Weeks are hours over 40 (8 hours a day, 5 days a week), next to the period's weeks |
+| Notes | the time before the first pull request is not visible, so the team's time is a lower bound; the estimate treats every change as one of the first MSL makes in the project |
+
+The 9%, the 45% and the 40 hours are set in `OUTLOOK` in `web/report.html`.
+
 ## How the hours are calculated
 
 A change is one merged pull request: a new feature, a change to how something works, or a bug fix. A pull request is sized by the lines it adds: S (Small) under 30, M (Medium) 30 to 149, L (Large) 150 to 999, XL (Extra large) 1000 or more. An AI-MSL run is a fixed part (requirements, specs and QA: 1.7 to 4.7 hours) plus implementation, which grows with the lines.
@@ -55,7 +70,7 @@ The site counts every added line, including tests, docs and lock files, so treat
 node --test
 ```
 
-Checks the model in `web/report.html` (values at the calibration points, no jumps at the size borders, hours never fall as lines grow, the cap over 2000 lines), the repository link parsing, and that the calculator shows the same values and size names.
+Checks the model in `web/report.html` (values at the calibration points, no jumps at the size borders, hours never fall as lines grow, the cap over 2000 lines), the summary (the narrow range, the supervisor table, contributors, reviewers and days to acceptance, bots left out), the repository link parsing, and that the calculator shows the same values and size names.
 
 ## License
 

@@ -114,3 +114,55 @@ test("calculator shows the report's values at the calibration points", () => {
   assert.deepEqual(Array.from(FIXED), [1.7, 4.7]);
   assert.equal(ANCHORS.length, 4);
 });
+
+test("narrow range: per-PR geometric midpoints summed, plus or minus 9%, under 20% wide", () => {
+  const rows = [15, 67, 387, 2000].map((loc) => ({ loc }));
+  const mid = [15, 67, 387, 2000].reduce((a, n) => { const h = full(n); return a + Math.sqrt(h[0] * h[1]); }, 0);
+  const r = ctx.narrowRange(rows);
+  assert.equal(r.mid, Math.round(mid));
+  assert.deepEqual(Array.from(r.range), [Math.round(mid * 0.91), Math.round(mid * 1.09)]);
+  const wide = ctx.narrowRange(Array.from({ length: 400 }, (_, i) => ({ loc: 5 + i * 7 })));
+  assert.ok((wide.range[1] - wide.range[0]) / wide.range[0] <= 0.2);
+});
+
+test("supervisors: 45% less per doubling, weeks at 40 hours", () => {
+  const t = ctx.supervisorTable([1476, 1768]);
+  assert.deepEqual(Array.from(t, (r) => r.n), [1, 2, 4, 8]);
+  assert.deepEqual(Array.from(t, (r) => Array.from(r.hours)), [[1476, 1768], [812, 972], [446, 535], [246, 294]]);
+  assert.deepEqual(Array.from(t, (r) => Array.from(r.weeks)), [[37, 44], [20, 24], [11, 13], [6, 7]]);
+  assert.equal(ctx.weeksBetween("2026-09-04", "2026-12-04"), 13);
+  assert.deepEqual(Array.from(ctx.supervisorTable([45, 53])[3].weeks), [0.2, 0.2], "under a week: one decimal, not 0");
+});
+
+test("team history: people only, reviewers only when read, days to acceptance by size", () => {
+  const pr = (loc, author, reviewers, created, merged) => ({ loc, author, reviewers, created, merged });
+  const rows = [
+    pr(10, "ann", ["bob", "Cy"], "2026-11-01T00:00:00Z", "2026-11-02T00:00:00Z"),
+    pr(20, "Ann", ["bob"], "2026-11-01T00:00:00Z", "2026-11-04T00:00:00Z"),
+    pr(500, "bob", [], "2026-11-01T00:00:00Z", "2026-11-01T12:00:00Z"),
+  ];
+  const t = ctx.teamHistory(rows);
+  assert.equal(t.contributors, 2);
+  assert.equal(t.reviewers, 2);
+  assert.equal(t.avgDaysToAcceptance.S, 2);
+  assert.equal(t.avgDaysToAcceptance.L, 0.5);
+  assert.equal(t.avgDaysToAcceptance.XL, null);
+  rows[2].reviewers = null;
+  assert.equal(ctx.teamHistory(rows).reviewers, null, "reviews not read on the no-token path");
+});
+
+test("bots are not people", () => {
+  assert.equal(ctx.person({ login: "dependabot", __typename: "Bot" }), null);
+  assert.equal(ctx.person({ login: "renovate[bot]" }), null);
+  assert.equal(ctx.person({ login: "ann", __typename: "User" }), "ann");
+  const n = { reviews: { nodes: [{ author: { login: "bob" } }, { author: { login: "bob" } }, { author: { login: "coderabbitai", __typename: "Bot" } }] } };
+  assert.deepEqual(Array.from(ctx.reviewersOf(n)), ["bob"]);
+});
+
+test("the report leads with the client summary and reads what it needs", () => {
+  const order = ['id="sumgrid"', 'id="history"', 'id="breakdown"', 'id="mslest"', 'id="sup"', 'id="notes"', 'id="tasks"'];
+  const at = order.map((s) => report.indexOf(s));
+  assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), `order ${at}`);
+  assert.match(report, /createdAt mergedAt updatedAt author\{ login __typename \} reviews\(first:50\)/);
+  assert.match(report, /var OUTLOOK = \{ RANGE_PCT:0\.09, DOUBLING_CUT:0\.45, HOURS_PER_WEEK:40/);
+});

@@ -115,6 +115,11 @@
     padding:1px 7px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line)}
   .breakdown{width:auto;min-width:0}
   .breakdown td,.breakdown th{white-space:nowrap}
+  .basis{display:inline-block;font-size:11px;font-weight:600;padding:0 6px;border-radius:6px;border:1px solid var(--line);color:var(--muted);background:var(--surface-2);white-space:nowrap;vertical-align:middle}
+  .metric .sub{font-size:13px;color:var(--muted);margin-top:6px}
+  .big{font-size:26px;font-weight:700;margin:6px 0}
+  ul.notes{margin:0;padding-left:20px;font-size:14px}
+  ul.notes li{margin-bottom:4px}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -168,15 +173,29 @@
   </div>
 
   <div class="card" id="report" hidden>
+    <p class="hint" style="margin:0 0 10px">Every figure carries its basis: <span class="basis">Measured</span> read from GitHub, <span class="basis">Estimated</span> calculated by the estimator.</p>
     <div class="sumgrid" id="sumgrid"></div>
-    <div class="secthead"><h2>By change size</h2></div>
+    <div class="secthead"><h2>Project history in the period</h2></div>
+    <div class="tscroll" style="display:inline-block;max-width:100%">
+      <table class="breakdown" id="history"><thead><tr><th></th><th>Value</th><th>Basis</th></tr></thead><tbody></tbody></table>
+    </div>
+    <div class="secthead"><h2>Changes by size</h2></div>
     <p class="hint" style="margin:-4px 0 10px">A change is one merged pull request: a new feature, a change to how something works, or a bug fix. Sizes by lines added: S under 30, M 30 to 149, L 150 to 999, XL 1000 or more.</p>
     <div class="tscroll" style="display:inline-block;max-width:100%">
       <table class="breakdown" id="breakdown">
-        <thead><tr><th>Size</th><th>PRs</th><th>AI-MSL hours</th></tr></thead>
+        <thead><tr><th>Size</th><th>PRs</th><th>Median lines</th><th>Average days from PR to acceptance</th><th>Basis</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
+    <div class="secthead"><h2>MSL estimate</h2></div>
+    <div class="metric hl" id="mslest"></div>
+    <div class="secthead"><h2>MSL supervisors</h2></div>
+    <div class="tscroll" style="display:inline-block;max-width:100%">
+      <table class="breakdown" id="sup"><thead><tr><th>MSL supervisors</th><th>Hours</th><th>Calendar weeks</th><th>Basis</th></tr></thead><tbody></tbody></table>
+    </div>
+    <p class="hint">Calendar weeks assume 8 hours a day, 5 days a week. Adding supervisors does not scale linearly.</p>
+    <div class="secthead"><h2>Notes</h2></div>
+    <ul class="notes" id="notes"></ul>
     <div class="secthead">
       <h2 id="tasksHead">Pull requests</h2>
       <button class="export" id="export" type="button">Export table (CSV)</button>
@@ -219,6 +238,48 @@ function implHours(loc){
 }
 function round1(x){ return Number(x.toFixed(1)); }
 function runHours(loc){ var r=implHours(loc); return { h:[round1(FIXED[0]+r.h[0]), round1(FIXED[1]+r.h[1])], outside:r.outside }; }
+
+// ---- Client summary: one narrow range, supervisors, team history ----
+// RANGE_PCT: the range is the sum of per-PR midpoints plus or minus this share (9% keeps
+// max - min under 20% of min). DOUBLING_CUT: each doubling of MSL supervisors cuts the
+// time by this share (working assumption, not measured). HOURS_PER_WEEK: 8 h x 5 days.
+var OUTLOOK = { RANGE_PCT:0.09, DOUBLING_CUT:0.45, HOURS_PER_WEEK:40, SUPERVISORS:[1,2,4,8] };
+// Midpoint of a calibrated range: geometric mean, as the calibration is on a log scale.
+function narrowRange(rows){
+  var s=0; rows.forEach(function(r){ var h=runHours(r.loc).h; s+=Math.sqrt(h[0]*h[1]); });
+  return { mid:Math.round(s), range:[Math.round(s*(1-OUTLOOK.RANGE_PCT)), Math.round(s*(1+OUTLOOK.RANGE_PCT))] };
+}
+// Whole weeks; under one week, one decimal (never 0 for work that takes time).
+function weeks(w){ return w>=1 ? Math.round(w) : Math.max(0.1, Math.round(w*10)/10); }
+function supervisorTable(range){
+  return OUTLOOK.SUPERVISORS.map(function(n){
+    var f=Math.pow(1-OUTLOOK.DOUBLING_CUT, Math.log2(n));
+    var h=[Math.round(range[0]*f), Math.round(range[1]*f)];
+    return { n:n, hours:h, weeks:[weeks(h[0]/OUTLOOK.HOURS_PER_WEEK), weeks(h[1]/OUTLOOK.HOURS_PER_WEEK)] };
+  });
+}
+function weeksBetween(from, to){ return Math.round((Date.parse(to+"T00:00:00Z")-Date.parse(from+"T00:00:00Z"))/(7*864e5)); }
+function median(xs){ var s=xs.slice().sort(function(a,b){return a-b;}); if(!s.length) return null; var m=s.length>>1; return s.length%2?s[m]:Math.round((s[m-1]+s[m])/2); }
+// Team history from the PRs read: distinct authors, distinct reviewers (people only, bots
+// left out; null when reviews were not read), and the average days from opening a PR to
+// its merge, by size.
+function teamHistory(rows){
+  var authors={}, reviewers={}, reviewsRead=rows.length>0, days={ S:[], M:[], L:[], XL:[] };
+  rows.forEach(function(r){
+    if(r.author) authors[r.author.toLowerCase()]=1;
+    if(r.reviewers) r.reviewers.forEach(function(x){ reviewers[x.toLowerCase()]=1; }); else reviewsRead=false;
+    if(r.created && r.merged){ var d=(Date.parse(r.merged)-Date.parse(r.created))/864e5; if(d>=0) days[tshirt(r.loc)].push(d); }
+  });
+  var avg={}; Object.keys(days).forEach(function(k){ var a=days[k]; avg[k]=a.length?Math.round(a.reduce(function(x,y){return x+y;},0)/a.length*10)/10:null; });
+  return { contributors:Object.keys(authors).length, reviewers:reviewsRead?Object.keys(reviewers).length:null, avgDaysToAcceptance:avg };
+}
+// people only: bots (dependabot, CI, review bots) are not contributors or reviewers
+function person(a){ return a && a.login && a.__typename!=="Bot" && !/\[bot\]$/.test(a.login) ? a.login : null; }
+function reviewersOf(n){
+  var seen={}, out=[];
+  ((n.reviews&&n.reviews.nodes)||[]).forEach(function(r){ var p=person(r.author); if(p && !seen[p]){ seen[p]=1; out.push(p); } });
+  return out;
+}
 
 // Safety ceiling for the GraphQL path (keeps a pathological pull bounded; a demo window is far below this).
 var GQL_CAP = 2000;
@@ -309,7 +370,9 @@ function sizePR(owner, repo, n, token){
   return gh("https://api.github.com/repos/"+owner+"/"+repo+"/pulls/"+n, token).then(function(res){
     var p=res.json;
     var d = p.merged_at || p.updated_at || "";   // PR date = accepted (merged), else last updated
-    return { pr:n, title:p.title, url:p.html_url, loc:p.additions||0, date:d.slice(0,10) };
+    // reviews would need one more call per PR, over the no-token limit: read only with a token
+    return { pr:n, title:p.title, url:p.html_url, loc:p.additions||0, date:d.slice(0,10), created:p.created_at, merged:p.merged_at,
+      author:p.user && p.user.type!=="Bot" ? person({ login:p.user.login }) : null, reviewers:null };
   });
 }
 
@@ -319,7 +382,7 @@ var GQL_QUERY =
   "  rateLimit{ remaining }"+
   "  search(query:$q, type:ISSUE, first:100, after:$cursor){"+
   "    issueCount pageInfo{ hasNextPage endCursor }"+
-  "    nodes{ ... on PullRequest{ number title url additions mergedAt updatedAt } }"+
+  "    nodes{ ... on PullRequest{ number title url additions createdAt mergedAt updatedAt author{ login __typename } reviews(first:50){ nodes{ author{ login __typename } } } } }"+
   "  }"+
   "}";
 
@@ -359,7 +422,8 @@ function graphqlRun(owner, repo, from, to, token){
       if(rows.length>=GQL_CAP){ capped=true; return; }
       var n=nodes[i]; if(!n || n.number==null) continue;
       rows.push({ pr:n.number, title:n.title, url:n.url, loc:n.additions||0,
-        date:(n.mergedAt||n.updatedAt||"").slice(0,10) });
+        date:(n.mergedAt||n.updatedAt||"").slice(0,10), created:n.createdAt, merged:n.mergedAt,
+        author:person(n.author), reviewers:reviewersOf(n) });
     }
   }
   function progress(){
@@ -479,17 +543,36 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
     (outside>1?"Their":"Its")+" hours are held at the 2,000-line value and may be low.";
   setStatus("work", note);
 
-  // summary cards (2): PRs + AI-MSL hours
-  $("sumgrid").innerHTML =
-    card("hl","Pull requests", rows.length) +
-    card("hl","AI-MSL hours", Math.round(lo)+" to "+Math.round(hi));
+  var est=narrowRange(rows), sup=supervisorTable(est.range), team=teamHistory(rows), weeks=weeksBetween(from,to);
+  var M=basis("Measured"), E=basis("Estimated"), s8=sup[sup.length-1];
+  var sizesLine=["S","M","L","XL"].map(function(s){ return s+" "+bySize[s].length; }).join(", ");
 
-  // breakdown: Size | PRs | AI-MSL hours (bucket total)
+  // summary cards: changes, the team, MSL, MSL with 8 supervisors
+  $("sumgrid").innerHTML =
+    card("","Changes in the period", rows.length, sizesLine+" "+M) +
+    card("","Your team", weeks+" weeks", team.contributors+" contributors"+(team.reviewers==null?"":", "+team.reviewers+" reviewers")+" "+M) +
+    card("hl","With MSL", fmtInt(est.range)+" h", "MSL time plus supervisor time "+E) +
+    card("hl","With "+s8.n+" MSL supervisors", wk(s8.weeks)+" weeks", fmtInt(s8.hours)+" hours "+E);
+
+  document.querySelector("#history tbody").innerHTML =
+    "<tr><td>Contributors</td><td class='n'>"+team.contributors+"</td><td>"+M+"</td></tr>"+
+    "<tr><td>Reviewers</td>"+(team.reviewers==null?"<td>read only with a token (one more request per pull request)</td><td></td>":"<td class='n'>"+team.reviewers+"</td><td>"+M+"</td>")+"</tr>"+
+    "<tr><td>Changes merged</td><td class='n'>"+rows.length+"</td><td>"+M+"</td></tr>";
+
+  // breakdown: Size | PRs | median lines | average days from PR to acceptance
   document.querySelector("#breakdown tbody").innerHTML = ["S","M","L","XL"].map(function(s){
-    var g=bySize[s]; if(!g.length) return "";
+    var g=bySize[s], d=team.avgDaysToAcceptance[s];
     return "<tr><td><span class='pill'>"+s+"</span> "+NAMES[s]+"</td><td class='n'>"+g.length+
-      "</td><td class='n'>"+Math.round(sum(g,0))+" to "+Math.round(sum(g,1))+"</td></tr>";
-  }).join("");
+      "</td><td class='n'>"+(g.length?median(g.map(function(r){return r.loc;})).toLocaleString("en-US"):"")+
+      "</td><td class='n'>"+(d==null?"":d.toFixed(1))+"</td><td>"+M+"</td></tr>";
+  }).join("")+"<tr><td><b>Total</b></td><td class='n'><b>"+rows.length+"</b></td><td></td><td></td><td></td></tr>";
+
+  $("mslest").innerHTML="<p class='k'>If those changes were developed with MSL, that would take</p><div class='big num'>"+fmtInt(est.range)+" hours</div>"+
+    "<div class='sub'>MSL time plus supervisor time "+E+"</div>";
+  document.querySelector("#sup tbody").innerHTML = sup.map(function(r){
+    return "<tr><td class='n'>"+r.n+"</td><td class='n'>"+fmtInt(r.hours)+"</td><td class='n'>"+wk(r.weeks)+"</td><td>"+E+"</td></tr>";
+  }).join("")+"<tr><td>Your team</td><td></td><td class='n'>"+weeks+"</td><td>"+M+"</td></tr>";
+  $("notes").innerHTML = notes(Math.round(lo), Math.round(hi)).map(function(n){ return "<li>"+n+"</li>"; }).join("");
 
   // per-PR table
   rows.sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:b.pr-a.pr; });
@@ -542,17 +625,30 @@ function showFailure(f){
     "<span class='hint'>The token stays in your browser and is sent only to GitHub, never stored. An organisation's owner may need to approve it.</span>");
 }
 
-function card(cls,k,v){ return "<div class='metric "+cls+"'><p class='k'>"+k+"</p><div class='v num'>"+v+"</div></div>"; }
+function card(cls,k,v,sub){ return "<div class='metric "+cls+"'><p class='k'>"+k+"</p><div class='v num'>"+v+"</div>"+(sub?"<div class='sub'>"+sub+"</div>":"")+"</div>"; }
+function wk(w){ return w[0]===w[1] ? String(w[0]) : w[0]+" to "+w[1]; }
+function basis(b){ return "<span class='basis'>"+b+"</span>"; }
+function fmtInt(r){ return r[0].toLocaleString("en-US")+" to "+r[1].toLocaleString("en-US"); }
+function notes(lo, hi){
+  return [
+    "We cannot see the time your team spent before the first pull request (planning, discussion with a product manager, working out the task). Time from pull request to acceptance is therefore a lower bound of your team's time.",
+    "The estimate treats every change as one of the first changes MSL makes in this project. MSL tunes itself to the project after every change, so later changes take less effort.",
+    "Range: the midpoint of each pull request's calibrated range, plus or minus "+Math.round(OUTLOOK.RANGE_PCT*100)+"%. The full calibrated range, "+lo.toLocaleString("en-US")+" to "+hi.toLocaleString("en-US")+" hours, is in the table below and in the CSV export.",
+    "Sizes follow the estimator's measured bands, named S to XL.",
+    "Supervisor rows: one supervisor equals the MSL estimate, and each doubling of supervisors cuts the time by "+Math.round(OUTLOOK.DOUBLING_CUT*100)+"%. The "+Math.round(OUTLOOK.DOUBLING_CUT*100)+"% is our working assumption; it is not measured yet."
+  ];
+}
 function escapeHtml(s){ return (s||"").replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 
 // ---- Export table to CSV ----
 function csvCell(s){ s=String(s==null?"":s); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }
 $("export").addEventListener("click", function(){
   if(!lastRows.length) return;   // emptied by showFailure: only a complete read is exported
-  var head=["PR date","PR number","PR URL","Size","Lines","AI-MSL hours (low)","AI-MSL hours (high)","Over 2000 lines","Title"];
+  var head=["PR date","PR number","PR URL","Size","Lines","AI-MSL hours (low)","AI-MSL hours (high)","Over 2000 lines","Opened","Days from PR to acceptance","Title"];
   var lines=[head.map(csvCell).join(",")];
   lastRows.forEach(function(r){
-    lines.push([r.date,r.pr,r.url,r.size,r.loc,r.hours[0],r.hours[1],r.outside?"yes":"",r.title].map(csvCell).join(","));
+    var dd=(r.created&&r.merged)?Math.round((Date.parse(r.merged)-Date.parse(r.created))/864e5*10)/10:"";
+    lines.push([r.date,r.pr,r.url,r.size,r.loc,r.hours[0],r.hours[1],r.outside?"yes":"",(r.created||"").slice(0,10),dd,r.title].map(csvCell).join(","));
   });
   var blob=new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
   var url=URL.createObjectURL(blob);
