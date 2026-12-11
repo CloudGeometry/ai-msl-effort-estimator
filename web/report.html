@@ -46,7 +46,7 @@
   }
   img{max-width:100%}
   [hidden]{display:none!important}
-  .wrap{max-width:820px;margin:0 auto}
+  .wrap{max-width:1040px;margin:0 auto}
   .num{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
 
   header{margin-bottom:20px}
@@ -172,30 +172,10 @@
     <div class="status" id="status" hidden></div>
   </div>
 
-  <div class="card" id="report" hidden>
-    <p class="hint" style="margin:0 0 10px">Every figure carries its basis: <span class="basis">Measured</span> read from GitHub, <span class="basis">Estimated</span> calculated by the estimator.</p>
-    <div class="sumgrid" id="sumgrid"></div>
-    <div class="secthead"><h2>Project history in the period</h2></div>
-    <div class="tscroll" style="display:inline-block;max-width:100%">
-      <table class="breakdown" id="history"><thead><tr><th></th><th>Value</th><th>Basis</th></tr></thead><tbody></tbody></table>
-    </div>
-    <div class="secthead"><h2>Changes by size</h2></div>
-    <p class="hint" style="margin:-4px 0 10px">A change is one commit on the main line of the default branch (a merged pull request, as a rule) that adds code or tests: a new feature, a change to how something works, or a bug fix. Sizes by code lines added (tests, lock files and generated files left out): S under 30, M 30 to 149, L 150 to 999, XL 1000 or more.</p>
-    <div class="tscroll" style="display:inline-block;max-width:100%">
-      <table class="breakdown" id="breakdown">
-        <thead><tr><th>Size</th><th>Changes</th><th>Median code lines</th><th>Average days from PR to acceptance</th><th>Basis</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-    <div class="secthead"><h2>MSL estimate</h2></div>
-    <div class="metric hl" id="mslest"></div>
-    <div class="secthead"><h2>MSL supervisors</h2></div>
-    <div class="tscroll" style="display:inline-block;max-width:100%">
-      <table class="breakdown" id="sup"><thead><tr><th>MSL supervisors</th><th>Hours</th><th>Calendar weeks</th><th>Basis</th></tr></thead><tbody></tbody></table>
-    </div>
-    <p class="hint">Calendar weeks assume 8 hours a day, 5 days a week. Adding supervisors does not scale linearly.</p>
-    <div class="secthead"><h2>Notes</h2></div>
-    <ul class="notes" id="notes"></ul>
+  <div id="report" hidden>
+    <div id="summary"></div>
+    <div class="card">
+    <p class="hint" style="margin:0 0 10px">A change is one commit on the main line of the default branch (a merged pull request, as a rule) that adds code or tests: a new feature, a change to how something works, or a bug fix. Sizes by code lines added (tests, lock files and generated files left out): S under 30, M 30 to 149, L 150 to 999, XL 1000 or more.</p>
     <div class="secthead">
       <h2 id="tasksHead">Pull requests</h2>
       <button class="export" id="export" type="button">Export table (CSV)</button>
@@ -209,10 +189,13 @@
         <tbody></tbody>
       </table>
     </div>
+    </div>
   </div>
 </div>
 
+<script src="summary.js"></script>
 <script>
+document.head.insertAdjacentHTML("beforeend", "<style>"+MSLSummary.css+"</style>");
 // ---- Estimate model (calculator.html shows the same values at the calibration points; test/ checks both) ----
 // Hours grow smoothly with the lines of a pull request: implementation hours are
 // linear in ln(lines) between one anchor per size band (at the log-midpoint of its
@@ -283,7 +266,7 @@ function supervisorTable(range){
     return { n:n, hours:h, weeks:[weeks(h[0]/OUTLOOK.HOURS_PER_WEEK), weeks(h[1]/OUTLOOK.HOURS_PER_WEEK)] };
   });
 }
-function weeksBetween(from, to){ return Math.round((Date.parse(to+"T00:00:00Z")-Date.parse(from+"T00:00:00Z"))/(7*864e5)); }
+function weeksBetween(from, to){ return Math.round(((Date.parse(to+"T00:00:00Z")-Date.parse(from+"T00:00:00Z"))/864e5+1)/7); }   // whole days, as the plugin
 function median(xs){ var s=xs.slice().sort(function(a,b){return a-b;}); if(!s.length) return null; var m=s.length>>1; return s.length%2?s[m]:Math.round((s[m-1]+s[m])/2); }
 // Team history from the PRs read: distinct authors, distinct reviewers (people only, bots
 // left out; null when reviews were not read), and the average days from opening a PR to
@@ -533,8 +516,9 @@ $("form").addEventListener("submit", function(e){
       if(total>cap) return finish([], total, true, false, rp, from, to);
       setStatus("work","Found <b>"+total+"</b> changes on "+escapeHtml(canon.base)+"."+'<div class="bar"><i id="pbar"></i></div>');
       var rows=[], i=0;
+      var files=readFiles(rp.owner, rp.repo, rp.base, token).then(function(p){ rp.files=p; });
       function next(){
-        if(i>=chain.length) return finish(rows, total, false, false, rp, from, to);
+        if(i>=chain.length) return files.then(function(){ finish(rows, total, false, false, rp, from, to); });
         return sizeChange(rp.owner, rp.repo, chain[i], token).then(function(row){
           rows.push(row); i++;
           var pb=$("pbar"); if(pb) pb.style.width=Math.round(i/chain.length*100)+"%";
@@ -552,6 +536,35 @@ $("form").addEventListener("submit", function(e){
     busy=false; $("run").disabled=false;
   });
 });
+
+// The figures for the client summary (summary.js, the same file as in the Claude Code plugin).
+function summaryData(rp, from, to, sizes, team, weeks, est, sup, lo, hi){
+  return {
+    repo: rp.owner+"/"+rp.repo, ref: rp.base, from: from, to: to,
+    source: "Read from GitHub in your browser. Nothing was stored.",
+    profile: rp.files || null,
+    sizes: sizes,
+    team: { weeks: weeks, contributors: team.contributors, reviewers: team.reviewers,
+      days: team.reviewers==null ? null : team.avgDaysToAcceptance, needs: "read only with a token, from the pull requests" },
+    msl: { range: est.range, full: [Math.round(lo), Math.round(hi)], pct: OUTLOOK.RANGE_PCT },
+    supervisors: sup, doubling_cut: OUTLOOK.DOUBLING_CUT, hours_per_day: OUTLOOK.HOURS_PER_WEEK/5,
+    full_range_where: "the table of changes below and its CSV export",
+    missing: "not read on the website: needs the code analysis of the Claude Code plugin",
+  };
+}
+
+// Code files, test files, directories and languages of the default branch, from its file
+// list (one request). Null when GitHub cuts the list short (very large repositories).
+function readFiles(owner, repo, base, token){
+  return gh("https://api.github.com/repos/"+owner+"/"+repo+"/git/trees/"+encodeURIComponent(base)+"?recursive=1", token).then(function(res){
+    var j=res.json||{};
+    if(j.truncated || !j.tree) return null;
+    var paths=j.tree.filter(function(x){ return x.type==="blob"; }).map(function(x){ return x.path; });
+    var p=MSLSummary.filesProfile(paths, classify, extOf);
+    p.frameworks=null; p.complexity=null; p.coupling=null; p.ownership=null; p.debt=null; p.hotspots=null;
+    return p;
+  }).catch(function(){ return null; });   // without the file list the scores say not read
+}
 
 function finish(rows, total, partial, hitLimit, rp, from, to){
   busy=false; $("run").disabled=false;
@@ -576,35 +589,8 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
   setStatus("work", note);
 
   var est=narrowRange(rows), sup=supervisorTable(est.range), team=teamHistory(rows), weeks=weeksBetween(from,to);
-  var M=basis("Measured"), E=basis("Estimated"), s8=sup[sup.length-1];
-  var sizesLine=["S","M","L","XL"].map(function(s){ return s+" "+bySize[s].length; }).join(", ");
-
-  // summary cards: changes, the team, MSL, MSL with 8 supervisors
-  $("sumgrid").innerHTML =
-    card("","Changes in the period", rows.length, sizesLine+" "+M) +
-    card("","Your team", weeks+" weeks", team.contributors+(team.contributors===1?" contributor":" contributors")+(team.reviewers==null?"":", "+team.reviewers+" reviewers")+" "+M) +
-    card("hl","With MSL", fmtInt(est.range)+" h", "MSL time plus supervisor time "+E) +
-    card("hl","With "+s8.n+" MSL supervisors", wk(s8.weeks)+" weeks", fmtInt(s8.hours)+" hours "+E);
-
-  document.querySelector("#history tbody").innerHTML =
-    "<tr><td>Contributors (authors of the changes, bots left out)</td><td class='n'>"+team.contributors+"</td><td>"+M+"</td></tr>"+
-    "<tr><td>Reviewers</td>"+(team.reviewers==null?"<td>read only with a token, from the pull requests</td><td></td>":"<td class='n'>"+team.reviewers+"</td><td>"+M+"</td>")+"</tr>"+
-    "<tr><td>Changes merged</td><td class='n'>"+rows.length+"</td><td>"+M+"</td></tr>";
-
-  // breakdown: Size | PRs | median lines | average days from PR to acceptance
-  document.querySelector("#breakdown tbody").innerHTML = ["S","M","L","XL"].map(function(s){
-    var g=bySize[s], d=team.avgDaysToAcceptance[s];
-    return "<tr><td><span class='pill'>"+s+"</span> "+NAMES[s]+"</td><td class='n'>"+g.length+
-      "</td><td class='n'>"+(g.length?median(g.map(function(r){return r.loc;})).toLocaleString("en-US"):"")+
-      "</td><td class='n'>"+(d==null?"":d.toFixed(1))+"</td><td>"+M+"</td></tr>";
-  }).join("")+"<tr><td><b>Total</b></td><td class='n'><b>"+rows.length+"</b></td><td></td><td></td><td></td></tr>";
-
-  $("mslest").innerHTML="<p class='k'>If those changes were developed with MSL, that would take</p><div class='big num'>"+fmtInt(est.range)+" hours</div>"+
-    "<div class='sub'>MSL time plus supervisor time "+E+"</div>";
-  document.querySelector("#sup tbody").innerHTML = sup.map(function(r){
-    return "<tr><td class='n'>"+r.n+"</td><td class='n'>"+fmtInt(r.hours)+"</td><td class='n'>"+wk(r.weeks)+"</td><td>"+E+"</td></tr>";
-  }).join("")+"<tr><td>Your team</td><td></td><td class='n'>"+weeks+"</td><td>"+M+"</td></tr>";
-  $("notes").innerHTML = notes(Math.round(lo), Math.round(hi)).map(function(n){ return "<li>"+n+"</li>"; }).join("");
+  var sizes={}; ["S","M","L","XL"].forEach(function(s){ var g=bySize[s]; sizes[s]={ n:g.length, median:g.length?median(g.map(function(r){return r.loc;})):null }; });
+  $("summary").innerHTML = MSLSummary.html(summaryData(rp, from, to, sizes, team, weeks, est, sup, lo, hi));
 
   // per-PR table
   rows.sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:b.pr-a.pr; });
@@ -657,19 +643,6 @@ function showFailure(f){
     "<span class='hint'>The token stays in your browser and is sent only to GitHub, never stored. An organisation's owner may need to approve it.</span>");
 }
 
-function card(cls,k,v,sub){ return "<div class='metric "+cls+"'><p class='k'>"+k+"</p><div class='v num'>"+v+"</div>"+(sub?"<div class='sub'>"+sub+"</div>":"")+"</div>"; }
-function wk(w){ return w[0]===w[1] ? String(w[0]) : w[0]+" to "+w[1]; }
-function basis(b){ return "<span class='basis'>"+b+"</span>"; }
-function fmtInt(r){ return r[0].toLocaleString("en-US")+" to "+r[1].toLocaleString("en-US"); }
-function notes(lo, hi){
-  return [
-    "We cannot see the time your team spent before the first pull request (planning, discussion with a product manager, working out the task). Time from pull request to acceptance is therefore a lower bound of your team's time.",
-    "The estimate treats every change as one of the first changes MSL makes in this project. MSL tunes itself to the project after every change, so later changes take less effort.",
-    "Range: the midpoint of each pull request's calibrated range, plus or minus "+Math.round(OUTLOOK.RANGE_PCT*100)+"%. The full calibrated range, "+lo.toLocaleString("en-US")+" to "+hi.toLocaleString("en-US")+" hours, is in the table below and in the CSV export.",
-    "Sizes follow the estimator's measured bands, named S to XL.",
-    "Supervisor rows: one supervisor equals the MSL estimate, and each doubling of supervisors cuts the time by "+Math.round(OUTLOOK.DOUBLING_CUT*100)+"%. The "+Math.round(OUTLOOK.DOUBLING_CUT*100)+"% is our working assumption; it is not measured yet."
-  ];
-}
 function escapeHtml(s){ return (s||"").replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 
 // ---- Export table to CSV ----

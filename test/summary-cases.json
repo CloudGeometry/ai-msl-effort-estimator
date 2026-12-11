@@ -1,0 +1,289 @@
+{
+ "cases": {
+  "plugin": {
+   "repo": "hyperdxio/hyperdx",
+   "ref": "origin/main",
+   "from": "2026-09-07",
+   "to": "2026-12-06",
+   "source": "Generated on this machine by msl-estimate. Nothing was sent anywhere.",
+   "profile": {
+    "code_files": 1271,
+    "test_files": 797,
+    "directories": 271,
+    "languages": [
+     "TypeScript",
+     "SQL",
+     "JavaScript"
+    ],
+    "frameworks": [
+     "Express",
+     "Next.js",
+     "React"
+    ],
+    "complexity": {
+     "critical": 18,
+     "high": 63,
+     "medium": 172,
+     "low": 237
+    },
+    "coupling": {
+     "critical": 0,
+     "high": 22,
+     "medium": 17,
+     "low": 14
+    },
+    "ownership": {
+     "critical": 0,
+     "high": 1,
+     "medium": 17,
+     "low": 22
+    },
+    "debt": {
+     "critical": 22,
+     "high": 116,
+     "total": 680
+    },
+    "hotspots": {
+     "count": 29,
+     "of": 193
+    }
+   },
+   "sizes": {
+    "S": {
+     "n": 109,
+     "median": 9
+    },
+    "M": {
+     "n": 150,
+     "median": 71
+    },
+    "L": {
+     "n": 138,
+     "median": 315
+    },
+    "XL": {
+     "n": 9,
+     "median": 1665
+    }
+   },
+   "team": {
+    "weeks": 13,
+    "contributors": 52,
+    "reviewers": null,
+    "days": null,
+    "needs": "not measured: needs pull request data from GitHub; this tool reads only the local clone"
+   },
+   "msl": {
+    "range": [
+     1478,
+     1771
+    ],
+    "full": [
+     920,
+     2869.9
+    ],
+    "pct": 0.09
+   },
+   "supervisors": [
+    {
+     "n": 1,
+     "hours": [
+      1478,
+      1771
+     ],
+     "weeks": [
+      37,
+      44
+     ]
+    },
+    {
+     "n": 2,
+     "hours": [
+      813,
+      974
+     ],
+     "weeks": [
+      20,
+      24
+     ]
+    },
+    {
+     "n": 4,
+     "hours": [
+      447,
+      536
+     ],
+     "weeks": [
+      11,
+      13
+     ]
+    },
+    {
+     "n": 8,
+     "hours": [
+      246,
+      295
+     ],
+     "weeks": [
+      6,
+      7
+     ]
+    }
+   ],
+   "doubling_cut": 0.45,
+   "hours_per_day": 8,
+   "full_range_where": "the estimate detail below and in report.json, next to the hours adjusted for code health",
+   "missing": "not measured"
+  },
+  "website": {
+   "repo": "hyperdxio/hyperdx",
+   "ref": "origin/main",
+   "from": "2026-09-07",
+   "to": "2026-12-06",
+   "source": "Read from GitHub in your browser. Nothing was stored.",
+   "profile": {
+    "code_files": 1271,
+    "test_files": 797,
+    "directories": 271,
+    "languages": [
+     "TypeScript",
+     "SQL",
+     "JavaScript"
+    ],
+    "frameworks": null,
+    "complexity": null,
+    "coupling": null,
+    "ownership": null,
+    "debt": null,
+    "hotspots": null
+   },
+   "sizes": {
+    "S": {
+     "n": 109,
+     "median": 9
+    },
+    "M": {
+     "n": 150,
+     "median": 71
+    },
+    "L": {
+     "n": 138,
+     "median": 315
+    },
+    "XL": {
+     "n": 9,
+     "median": 1665
+    }
+   },
+   "team": {
+    "weeks": 13,
+    "contributors": 52,
+    "reviewers": 40,
+    "days": {
+     "S": 3.9,
+     "M": 3,
+     "L": 6.5,
+     "XL": 28
+    },
+    "needs": "read only with a token, from the pull requests"
+   },
+   "msl": {
+    "range": [
+     1478,
+     1771
+    ],
+    "full": [
+     920,
+     2869.9
+    ],
+    "pct": 0.09
+   },
+   "supervisors": [
+    {
+     "n": 1,
+     "hours": [
+      1478,
+      1771
+     ],
+     "weeks": [
+      37,
+      44
+     ]
+    },
+    {
+     "n": 2,
+     "hours": [
+      813,
+      974
+     ],
+     "weeks": [
+      20,
+      24
+     ]
+    },
+    {
+     "n": 4,
+     "hours": [
+      447,
+      536
+     ],
+     "weeks": [
+      11,
+      13
+     ]
+    },
+    {
+     "n": 8,
+     "hours": [
+      246,
+      295
+     ],
+     "weeks": [
+      6,
+      7
+     ]
+    }
+   ],
+   "doubling_cut": 0.45,
+   "hours_per_day": 8,
+   "full_range_where": "the table of changes below and its CSV export",
+   "missing": "not read on the website: needs the code analysis of the Claude Code plugin"
+  }
+ },
+ "expected": {
+  "plugin": {
+   "html": "<div class=\"mslsum\">\n<h1>AI-MSL project estimate: hyperdxio/hyperdx</h1>\n<p class=\"lede\">What your last 3 months of changes would take with AI-MSL, next to what they took your team. Window 2026-09-07 to 2026-12-06, line of history <code>origin/main</code>. Generated on this machine by msl-estimate. Nothing was sent anywhere.</p>\n<div class=\"note\"><b>Basis.</b> Every figure carries its basis: <span class=\"b m\">Measured</span> counted from git or GitHub, <span class=\"b e\">Estimated</span> calculated by the estimator. A figure this tool cannot measure says so.</div>\n<div class=\"kpis six\">\n<div class=\"kpi\"><div class=\"label\">Project complexity</div><div class=\"value\">7<span class=\"of\"> / 10</span></div><div class=\"bar\"><i style=\"width:70%\"></i></div><div class=\"sub\">size, code complexity, coupling</div><div class=\"sub\"><span class=\"b e\">Estimated</span></div></div>\n<div class=\"kpi\"><div class=\"label\">Readiness for AI development</div><div class=\"value\">7<span class=\"of\"> / 10</span></div><div class=\"bar\"><i style=\"width:70%\"></i></div><div class=\"sub\">hotspots, debt, tests, ownership</div><div class=\"sub\"><span class=\"b e\">Estimated</span></div></div>\n<div class=\"kpi\"><div class=\"label\">Changes in 3 months</div><div class=\"value\">406</div><div class=\"sub\">S 109, M 150, L 138, XL 9</div><div class=\"sub\"><span class=\"b m\">Measured</span></div></div>\n<div class=\"kpi\"><div class=\"label\">Your team</div><div class=\"value\">13 weeks</div><div class=\"sub\">52 contributors</div><div class=\"sub\"><span class=\"b m\">Measured</span></div></div>\n<div class=\"kpi hl\"><div class=\"label\">With MSL</div><div class=\"value\">1,478 to 1,771 h</div><div class=\"sub\">MSL time plus supervisor time</div><div class=\"sub\"><span class=\"b e\">Estimated</span></div></div>\n<div class=\"kpi hl\"><div class=\"label\">With 8 MSL supervisors</div><div class=\"value\">6 to 7 weeks</div><div class=\"sub\">246 to 295 hours</div><div class=\"sub\"><span class=\"b e\">Estimated</span></div></div>\n</div>\n<h2>1. Project complexity</h2>\n<div class=\"card\">\n<div class=\"score\"><span class=\"big\">7</span><span class=\"of\">/ 10</span><span class=\"b e\">Estimated</span></div>\n<div class=\"tablewrap\"><table><tr><th>Dimension</th><th>Score</th><th>Based on</th><th>Basis (data, score)</th></tr>\n<tr><td>Size</td><td class=\"num\">7 / 10</td><td>1,271 code files and 797 test files in 271 directories, 3 languages (TypeScript, SQL, JavaScript)</td><td><span class=\"b m\">Measured</span> <span class=\"b e\">Estimated</span></td></tr>\n<tr><td>Code complexity</td><td class=\"num\">6 / 10</td><td>81 high or critical complexity findings out of 490</td><td><span class=\"b m\">Measured</span> <span class=\"b e\">Estimated</span></td></tr>\n<tr><td>Coupling</td><td class=\"num\">7 / 10</td><td>22 high or critical coupling findings out of 53</td><td><span class=\"b m\">Measured</span> <span class=\"b e\">Estimated</span></td></tr>\n</table></div>\n<p class=\"cta\">For more detail, run our Optimization Discovery.</p>\n</div>\n<h2>2. Readiness for AI development</h2>\n<div class=\"card\">\n<div class=\"score\"><span class=\"big\">7</span><span class=\"of\">/ 10</span><span class=\"b e\">Estimated</span></div>\n<div class=\"tablewrap\"><table><tr><th>Factor</th><th>Finding</th><th>Basis</th></tr>\n<tr><td>Hotspots</td><td>29 directories with change risk above 70 of 100, out of 193</td><td><span class=\"b m\">Measured</span></td></tr>\n<tr><td>Technical debt</td><td>22 critical and 116 high findings out of 680 (complexity, coupling, ownership, duplication, size)</td><td><span class=\"b m\">Measured</span></td></tr>\n<tr><td>Tests</td><td>797 test files among 1,271 code files</td><td><span class=\"b m\">Measured</span></td></tr>\n<tr><td>Ownership</td><td>1 high or critical and 17 medium ownership findings out of 40</td><td><span class=\"b m\">Measured</span></td></tr>\n<tr><td>Dependencies</td><td>TypeScript stack (Express, Next.js, React); end of life versions not checked, not scored</td><td><span class=\"b m\">Measured</span></td></tr>\n</table></div>\n<p class=\"cta\">Check more in our optimization assessment.</p>\n</div>\n<h2>3. Project history, last 3 months</h2>\n<div class=\"kpis three\">\n<div class=\"kpi\"><div class=\"label\">Contributors</div><div class=\"value\">52</div><div class=\"sub\">authors of the changes, bots left out</div><div class=\"sub\"><span class=\"b m\">Measured</span></div></div>\n<div class=\"kpi\"><div class=\"label\">Reviewers</div><div class=\"value\">n/a</div><div class=\"sub\">not measured: needs pull request data from GitHub; this tool reads only the local clone</div></div>\n<div class=\"kpi\"><div class=\"label\">Changes merged</div><div class=\"value\">406</div><div class=\"sub\"><span class=\"b m\">Measured</span></div></div>\n</div>\n<div class=\"card\"><div class=\"tablewrap\"><table><tr><th>Size</th><th>Changes</th><th>Average time from pull request to acceptance</th><th>Basis</th></tr>\n<tr><td><span class=\"pill\">S</span></td><td class=\"num\">109</td><td><span class=\"muted\">not measured: needs pull request data from GitHub; this tool reads only the local clone</span></td><td></td></tr>\n<tr><td><span class=\"pill\">M</span></td><td class=\"num\">150</td><td></td><td></td></tr>\n<tr><td><span class=\"pill\">L</span></td><td class=\"num\">138</td><td></td><td></td></tr>\n<tr><td><span class=\"pill\">XL</span></td><td class=\"num\">9</td><td></td><td></td></tr>\n</table></div></div>\n<h2>4. Changes in the last 3 months, by size</h2>\n<div class=\"card\">\n<div class=\"stack\" aria-hidden=\"true\"><i class=\"s\" style=\"width:26.8%\">S</i><i class=\"mm\" style=\"width:36.9%\">M</i><i class=\"l\" style=\"width:34.0%\">L</i><i class=\"xl\" style=\"width:2.2%\"></i></div>\n<div class=\"tablewrap\"><table><tr><th>Size</th><th>Changes</th><th>Median code lines</th><th>Basis</th></tr>\n<tr><td><span class=\"pill\">S</span></td><td class=\"num\">109</td><td class=\"num\">9</td><td><span class=\"b m\">Measured</span></td></tr>\n<tr><td><span class=\"pill\">M</span></td><td class=\"num\">150</td><td class=\"num\">71</td><td><span class=\"b m\">Measured</span></td></tr>\n<tr><td><span class=\"pill\">L</span></td><td class=\"num\">138</td><td class=\"num\">315</td><td><span class=\"b m\">Measured</span></td></tr>\n<tr><td><span class=\"pill\">XL</span></td><td class=\"num\">9</td><td class=\"num\">1,665</td><td><span class=\"b m\">Measured</span></td></tr>\n<tr class=\"total\"><td>Total</td><td class=\"num\">406</td><td></td><td></td></tr>\n</table></div></div>\n<h2>5. MSL estimate</h2>\n<div class=\"card hero\"><p>If those changes were developed with MSL, that would take</p>\n<div class=\"range\">1,478 to 1,771 hours</div><p class=\"muted\">MSL time plus supervisor time. <span class=\"b e\">Estimated</span></p></div>\n<h2>6. MSL supervisors</h2>\n<div class=\"card\"><div class=\"tablewrap\"><table><tr><th>MSL supervisors</th><th>Hours</th><th>Calendar weeks</th><th></th><th>Basis</th></tr>\n<tr><td class=\"num\">1</td><td class=\"num\">1,478 to 1,771</td><td class=\"num\">37 to 44</td><td class=\"barcell\"><i style=\"width:100%\"></i></td><td><span class=\"b e\">Estimated</span></td></tr>\n<tr><td class=\"num\">2</td><td class=\"num\">813 to 974</td><td class=\"num\">20 to 24</td><td class=\"barcell\"><i style=\"width:55%\"></i></td><td><span class=\"b e\">Estimated</span></td></tr>\n<tr><td class=\"num\">4</td><td class=\"num\">447 to 536</td><td class=\"num\">11 to 13</td><td class=\"barcell\"><i style=\"width:30%\"></i></td><td><span class=\"b e\">Estimated</span></td></tr>\n<tr class=\"best\"><td class=\"num\">8</td><td class=\"num\">246 to 295</td><td class=\"num\">6 to 7</td><td class=\"barcell\"><i style=\"width:16%\"></i></td><td><span class=\"b e\">Estimated</span></td></tr>\n<tr class=\"ref\"><td>Your team</td><td></td><td class=\"num\">13</td><td class=\"barcell\"><i class=\"team\" style=\"width:30%\"></i></td><td><span class=\"b m\">Measured</span></td></tr>\n</table></div><p class=\"muted\">Calendar weeks assume 8 hours a day, 5 days a week. Adding supervisors does not scale linearly.</p></div>\n<h2>7. Notes</h2>\n<div class=\"card\"><ul><li>We cannot see the time your team spent before the first pull request (planning, discussion with a product manager, working out the task). Time from pull request to acceptance is therefore a lower bound of your team's time.</li><li>The estimate treats every change as one of the first changes MSL makes in this project. MSL tunes itself to the project after every change, so later changes take less effort.</li><li>Range: the midpoint of each change's calibrated range, plus or minus 9%. The full calibrated range, 920 to 2,870 hours, is in the estimate detail below and in report.json, next to the hours adjusted for code health.</li><li>Sizes follow the estimator's measured bands, renamed S to XL.</li><li>Supervisor rows: one supervisor equals the MSL estimate in section 5, and each doubling of supervisors cuts the time by 45%. The 45% is our working assumption; it is not measured yet.</li><li>Complexity and readiness, 1 to 10, use our working formulas over the measured findings; they are not calibrated yet.</li></ul></div>\n</div>",
+   "md": "# AI-MSL project estimate: hyperdxio/hyperdx\n\nWhat your last 3 months of changes would take with AI-MSL, next to what they took your team. Window 2026-09-07 to 2026-12-06, line of history `origin/main`. Generated on this machine by msl-estimate. Nothing was sent anywhere.\n\n> **Basis.** Every figure carries its basis: **Measured**, counted from git or GitHub; **Estimated**, calculated by the estimator. A figure this tool cannot measure says so.\n\n| | Value | Detail | Basis |\n|---|---|---|---|\n| Project complexity | **7 / 10** | size, code complexity, coupling | Estimated |\n| Readiness for AI development | **7 / 10** | hotspots, debt, tests, ownership | Estimated |\n| Changes in 3 months | **406** | S 109, M 150, L 138, XL 9 | Measured |\n| Your team | **13 weeks** | 52 contributors | Measured |\n| With MSL | **1,478 to 1,771 h** | MSL time plus supervisor time | Estimated |\n| With 8 MSL supervisors | **6 to 7 weeks** | 246 to 295 hours | Estimated |\n\n## 1. Project complexity\n\n**7 / 10** (Estimated)\n\n| Dimension | Score | Based on | Basis (data, score) |\n|---|---|---|---|\n| Size | 7 / 10 | 1,271 code files and 797 test files in 271 directories, 3 languages (TypeScript, SQL, JavaScript) | Measured, Estimated |\n| Code complexity | 6 / 10 | 81 high or critical complexity findings out of 490 | Measured, Estimated |\n| Coupling | 7 / 10 | 22 high or critical coupling findings out of 53 | Measured, Estimated |\n\nFor more detail, run our Optimization Discovery.\n\n## 2. Readiness for AI development\n\n**7 / 10** (Estimated)\n\n| Factor | Finding | Basis |\n|---|---|---|\n| Hotspots | 29 directories with change risk above 70 of 100, out of 193 | Measured |\n| Technical debt | 22 critical and 116 high findings out of 680 (complexity, coupling, ownership, duplication, size) | Measured |\n| Tests | 797 test files among 1,271 code files | Measured |\n| Ownership | 1 high or critical and 17 medium ownership findings out of 40 | Measured |\n| Dependencies | TypeScript stack (Express, Next.js, React); end of life versions not checked, not scored | Measured |\n\nCheck more in our optimization assessment.\n\n## 3. Project history, last 3 months\n\n| | Value | Basis |\n|---|---|---|\n| Contributors (authors of the changes, bots left out) | 52 | Measured |\n| Reviewers | not measured: needs pull request data from GitHub; this tool reads only the local clone |  |\n| Changes merged | 406 | Measured |\n\n| Size | Changes | Average time from pull request to acceptance | Basis |\n|---|---|---|---|\n| S | 109 | not measured: needs pull request data from GitHub; this tool reads only the local clone |  |\n| M | 150 |  |  |\n| L | 138 |  |  |\n| XL | 9 |  |  |\n\n## 4. Changes in the last 3 months, by size\n\n| Size | Changes | Median code lines | Basis |\n|---|---|---|---|\n| S | 109 | 9 | Measured |\n| M | 150 | 71 | Measured |\n| L | 138 | 315 | Measured |\n| XL | 9 | 1,665 | Measured |\n| **Total** | **406** | | |\n\n## 5. MSL estimate\n\nIf those changes were developed with MSL, that would take\n\n**1,478 to 1,771 hours**\n\nMSL time plus supervisor time. (Estimated)\n\n## 6. MSL supervisors\n\n| MSL supervisors | Hours | Calendar weeks | Basis |\n|---|---|---|---|\n| 1 | 1,478 to 1,771 | 37 to 44 | Estimated |\n| 2 | 813 to 974 | 20 to 24 | Estimated |\n| 4 | 447 to 536 | 11 to 13 | Estimated |\n| 8 | 246 to 295 | 6 to 7 | Estimated |\n| Your team | | 13 | Measured |\n\nCalendar weeks assume 8 hours a day, 5 days a week. Adding supervisors does not scale linearly.\n\n## 7. Notes\n\n- We cannot see the time your team spent before the first pull request (planning, discussion with a product manager, working out the task). Time from pull request to acceptance is therefore a lower bound of your team's time.\n- The estimate treats every change as one of the first changes MSL makes in this project. MSL tunes itself to the project after every change, so later changes take less effort.\n- Range: the midpoint of each change's calibrated range, plus or minus 9%. The full calibrated range, 920 to 2,870 hours, is in the estimate detail below and in report.json, next to the hours adjusted for code health.\n- Sizes follow the estimator's measured bands, renamed S to XL.\n- Supervisor rows: one supervisor equals the MSL estimate in section 5, and each doubling of supervisors cuts the time by 45%. The 45% is our working assumption; it is not measured yet.\n- Complexity and readiness, 1 to 10, use our working formulas over the measured findings; they are not calibrated yet.\n",
+   "complexity": {
+    "score": 7,
+    "size": 7,
+    "complexity": 6,
+    "coupling": 7
+   },
+   "readiness": {
+    "score": 7,
+    "hotspots": 5,
+    "debt": 5,
+    "tests": 7,
+    "ownership": 9
+   }
+  },
+  "website": {
+   "html": "<div class=\"mslsum\">\n<h1>AI-MSL project estimate: hyperdxio/hyperdx</h1>\n<p class=\"lede\">What your last 3 months of changes would take with AI-MSL, next to what they took your team. Window 2026-09-07 to 2026-12-06, line of history <code>origin/main</code>. Read from GitHub in your browser. Nothing was stored.</p>\n<div class=\"note\"><b>Basis.</b> Every figure carries its basis: <span class=\"b m\">Measured</span> counted from git or GitHub, <span class=\"b e\">Estimated</span> calculated by the estimator. A figure this tool cannot measure says so.</div>\n<div class=\"kpis six\">\n<div class=\"kpi\"><div class=\"label\">Project complexity</div><div class=\"value\">n/a</div><div class=\"sub\">size, code complexity, coupling</div></div>\n<div class=\"kpi\"><div class=\"label\">Readiness for AI development</div><div class=\"value\">n/a</div><div class=\"sub\">hotspots, debt, tests, ownership</div></div>\n<div class=\"kpi\"><div class=\"label\">Changes in 3 months</div><div class=\"value\">406</div><div class=\"sub\">S 109, M 150, L 138, XL 9</div><div class=\"sub\"><span class=\"b m\">Measured</span></div></div>\n<div class=\"kpi\"><div class=\"label\">Your team</div><div class=\"value\">13 weeks</div><div class=\"sub\">52 contributors, 40 reviewers</div><div class=\"sub\"><span class=\"b m\">Measured</span></div></div>\n<div class=\"kpi hl\"><div class=\"label\">With MSL</div><div class=\"value\">1,478 to 1,771 h</div><div class=\"sub\">MSL time plus supervisor time</div><div class=\"sub\"><span class=\"b e\">Estimated</span></div></div>\n<div class=\"kpi hl\"><div class=\"label\">With 8 MSL supervisors</div><div class=\"value\">6 to 7 weeks</div><div class=\"sub\">246 to 295 hours</div><div class=\"sub\"><span class=\"b e\">Estimated</span></div></div>\n</div>\n<h2>1. Project complexity</h2>\n<div class=\"card\">\n<div class=\"score\"><span class=\"big\">n/a</span><span class=\"of\"></span></div>\n<div class=\"tablewrap\"><table><tr><th>Dimension</th><th>Score</th><th>Based on</th><th>Basis (data, score)</th></tr>\n<tr><td>Size</td><td class=\"num\">7 / 10</td><td>1,271 code files and 797 test files in 271 directories, 3 languages (TypeScript, SQL, JavaScript)</td><td><span class=\"b m\">Measured</span> <span class=\"b e\">Estimated</span></td></tr>\n<tr><td>Code complexity</td><td class=\"num\">n/a</td><td><span class=\"muted\">not read on the website: needs the code analysis of the Claude Code plugin</span></td><td></td></tr>\n<tr><td>Coupling</td><td class=\"num\">n/a</td><td><span class=\"muted\">not read on the website: needs the code analysis of the Claude Code plugin</span></td><td></td></tr>\n</table></div>\n<p class=\"cta\">For more detail, run our Optimization Discovery.</p>\n</div>\n<h2>2. Readiness for AI development</h2>\n<div class=\"card\">\n<div class=\"score\"><span class=\"big\">n/a</span><span class=\"of\"></span></div>\n<div class=\"tablewrap\"><table><tr><th>Factor</th><th>Finding</th><th>Basis</th></tr>\n<tr><td>Hotspots</td><td><span class=\"muted\">not read on the website: needs the code analysis of the Claude Code plugin</span></td><td></td></tr>\n<tr><td>Technical debt</td><td><span class=\"muted\">not read on the website: needs the code analysis of the Claude Code plugin</span></td><td></td></tr>\n<tr><td>Tests</td><td>797 test files among 1,271 code files</td><td><span class=\"b m\">Measured</span></td></tr>\n<tr><td>Ownership</td><td><span class=\"muted\">not read on the website: needs the code analysis of the Claude Code plugin</span></td><td></td></tr>\n<tr><td>Dependencies</td><td><span class=\"muted\">not read on the website: needs the code analysis of the Claude Code plugin</span></td><td></td></tr>\n</table></div>\n<p class=\"cta\">Check more in our optimization assessment.</p>\n</div>\n<h2>3. Project history, last 3 months</h2>\n<div class=\"kpis three\">\n<div class=\"kpi\"><div class=\"label\">Contributors</div><div class=\"value\">52</div><div class=\"sub\">authors of the changes, bots left out</div><div class=\"sub\"><span class=\"b m\">Measured</span></div></div>\n<div class=\"kpi\"><div class=\"label\">Reviewers</div><div class=\"value\">40</div><div class=\"sub\"><span class=\"b m\">Measured</span></div></div>\n<div class=\"kpi\"><div class=\"label\">Changes merged</div><div class=\"value\">406</div><div class=\"sub\"><span class=\"b m\">Measured</span></div></div>\n</div>\n<div class=\"card\"><div class=\"tablewrap\"><table><tr><th>Size</th><th>Changes</th><th>Average time from pull request to acceptance</th><th>Basis</th></tr>\n<tr><td><span class=\"pill\">S</span></td><td class=\"num\">109</td><td class=\"num\">3.9 days</td><td><span class=\"b m\">Measured</span></td></tr>\n<tr><td><span class=\"pill\">M</span></td><td class=\"num\">150</td><td class=\"num\">3.0 days</td><td><span class=\"b m\">Measured</span></td></tr>\n<tr><td><span class=\"pill\">L</span></td><td class=\"num\">138</td><td class=\"num\">6.5 days</td><td><span class=\"b m\">Measured</span></td></tr>\n<tr><td><span class=\"pill\">XL</span></td><td class=\"num\">9</td><td class=\"num\">28.0 days</td><td><span class=\"b m\">Measured</span></td></tr>\n</table></div></div>\n<h2>4. Changes in the last 3 months, by size</h2>\n<div class=\"card\">\n<div class=\"stack\" aria-hidden=\"true\"><i class=\"s\" style=\"width:26.8%\">S</i><i class=\"mm\" style=\"width:36.9%\">M</i><i class=\"l\" style=\"width:34.0%\">L</i><i class=\"xl\" style=\"width:2.2%\"></i></div>\n<div class=\"tablewrap\"><table><tr><th>Size</th><th>Changes</th><th>Median code lines</th><th>Basis</th></tr>\n<tr><td><span class=\"pill\">S</span></td><td class=\"num\">109</td><td class=\"num\">9</td><td><span class=\"b m\">Measured</span></td></tr>\n<tr><td><span class=\"pill\">M</span></td><td class=\"num\">150</td><td class=\"num\">71</td><td><span class=\"b m\">Measured</span></td></tr>\n<tr><td><span class=\"pill\">L</span></td><td class=\"num\">138</td><td class=\"num\">315</td><td><span class=\"b m\">Measured</span></td></tr>\n<tr><td><span class=\"pill\">XL</span></td><td class=\"num\">9</td><td class=\"num\">1,665</td><td><span class=\"b m\">Measured</span></td></tr>\n<tr class=\"total\"><td>Total</td><td class=\"num\">406</td><td></td><td></td></tr>\n</table></div></div>\n<h2>5. MSL estimate</h2>\n<div class=\"card hero\"><p>If those changes were developed with MSL, that would take</p>\n<div class=\"range\">1,478 to 1,771 hours</div><p class=\"muted\">MSL time plus supervisor time. <span class=\"b e\">Estimated</span></p></div>\n<h2>6. MSL supervisors</h2>\n<div class=\"card\"><div class=\"tablewrap\"><table><tr><th>MSL supervisors</th><th>Hours</th><th>Calendar weeks</th><th></th><th>Basis</th></tr>\n<tr><td class=\"num\">1</td><td class=\"num\">1,478 to 1,771</td><td class=\"num\">37 to 44</td><td class=\"barcell\"><i style=\"width:100%\"></i></td><td><span class=\"b e\">Estimated</span></td></tr>\n<tr><td class=\"num\">2</td><td class=\"num\">813 to 974</td><td class=\"num\">20 to 24</td><td class=\"barcell\"><i style=\"width:55%\"></i></td><td><span class=\"b e\">Estimated</span></td></tr>\n<tr><td class=\"num\">4</td><td class=\"num\">447 to 536</td><td class=\"num\">11 to 13</td><td class=\"barcell\"><i style=\"width:30%\"></i></td><td><span class=\"b e\">Estimated</span></td></tr>\n<tr class=\"best\"><td class=\"num\">8</td><td class=\"num\">246 to 295</td><td class=\"num\">6 to 7</td><td class=\"barcell\"><i style=\"width:16%\"></i></td><td><span class=\"b e\">Estimated</span></td></tr>\n<tr class=\"ref\"><td>Your team</td><td></td><td class=\"num\">13</td><td class=\"barcell\"><i class=\"team\" style=\"width:30%\"></i></td><td><span class=\"b m\">Measured</span></td></tr>\n</table></div><p class=\"muted\">Calendar weeks assume 8 hours a day, 5 days a week. Adding supervisors does not scale linearly.</p></div>\n<h2>7. Notes</h2>\n<div class=\"card\"><ul><li>We cannot see the time your team spent before the first pull request (planning, discussion with a product manager, working out the task). Time from pull request to acceptance is therefore a lower bound of your team's time.</li><li>The estimate treats every change as one of the first changes MSL makes in this project. MSL tunes itself to the project after every change, so later changes take less effort.</li><li>Range: the midpoint of each change's calibrated range, plus or minus 9%. The full calibrated range, 920 to 2,870 hours, is in the table of changes below and its CSV export.</li><li>Sizes follow the estimator's measured bands, renamed S to XL.</li><li>Supervisor rows: one supervisor equals the MSL estimate in section 5, and each doubling of supervisors cuts the time by 45%. The 45% is our working assumption; it is not measured yet.</li><li>Complexity and readiness, 1 to 10, use our working formulas over the measured findings; they are not calibrated yet.</li></ul></div>\n</div>",
+   "md": "# AI-MSL project estimate: hyperdxio/hyperdx\n\nWhat your last 3 months of changes would take with AI-MSL, next to what they took your team. Window 2026-09-07 to 2026-12-06, line of history `origin/main`. Read from GitHub in your browser. Nothing was stored.\n\n> **Basis.** Every figure carries its basis: **Measured**, counted from git or GitHub; **Estimated**, calculated by the estimator. A figure this tool cannot measure says so.\n\n| | Value | Detail | Basis |\n|---|---|---|---|\n| Project complexity | n/a | size, code complexity, coupling |  |\n| Readiness for AI development | n/a | hotspots, debt, tests, ownership |  |\n| Changes in 3 months | **406** | S 109, M 150, L 138, XL 9 | Measured |\n| Your team | **13 weeks** | 52 contributors, 40 reviewers | Measured |\n| With MSL | **1,478 to 1,771 h** | MSL time plus supervisor time | Estimated |\n| With 8 MSL supervisors | **6 to 7 weeks** | 246 to 295 hours | Estimated |\n\n## 1. Project complexity\n\n**n/a**\n\n| Dimension | Score | Based on | Basis (data, score) |\n|---|---|---|---|\n| Size | 7 / 10 | 1,271 code files and 797 test files in 271 directories, 3 languages (TypeScript, SQL, JavaScript) | Measured, Estimated |\n| Code complexity | n/a | not read on the website: needs the code analysis of the Claude Code plugin |  |\n| Coupling | n/a | not read on the website: needs the code analysis of the Claude Code plugin |  |\n\nFor more detail, run our Optimization Discovery.\n\n## 2. Readiness for AI development\n\n**n/a**\n\n| Factor | Finding | Basis |\n|---|---|---|\n| Hotspots | not read on the website: needs the code analysis of the Claude Code plugin |  |\n| Technical debt | not read on the website: needs the code analysis of the Claude Code plugin |  |\n| Tests | 797 test files among 1,271 code files | Measured |\n| Ownership | not read on the website: needs the code analysis of the Claude Code plugin |  |\n| Dependencies | not read on the website: needs the code analysis of the Claude Code plugin |  |\n\nCheck more in our optimization assessment.\n\n## 3. Project history, last 3 months\n\n| | Value | Basis |\n|---|---|---|\n| Contributors (authors of the changes, bots left out) | 52 | Measured |\n| Reviewers | 40 | Measured |\n| Changes merged | 406 | Measured |\n\n| Size | Changes | Average time from pull request to acceptance | Basis |\n|---|---|---|---|\n| S | 109 | 3.9 days | Measured |\n| M | 150 | 3.0 days | Measured |\n| L | 138 | 6.5 days | Measured |\n| XL | 9 | 28.0 days | Measured |\n\n## 4. Changes in the last 3 months, by size\n\n| Size | Changes | Median code lines | Basis |\n|---|---|---|---|\n| S | 109 | 9 | Measured |\n| M | 150 | 71 | Measured |\n| L | 138 | 315 | Measured |\n| XL | 9 | 1,665 | Measured |\n| **Total** | **406** | | |\n\n## 5. MSL estimate\n\nIf those changes were developed with MSL, that would take\n\n**1,478 to 1,771 hours**\n\nMSL time plus supervisor time. (Estimated)\n\n## 6. MSL supervisors\n\n| MSL supervisors | Hours | Calendar weeks | Basis |\n|---|---|---|---|\n| 1 | 1,478 to 1,771 | 37 to 44 | Estimated |\n| 2 | 813 to 974 | 20 to 24 | Estimated |\n| 4 | 447 to 536 | 11 to 13 | Estimated |\n| 8 | 246 to 295 | 6 to 7 | Estimated |\n| Your team | | 13 | Measured |\n\nCalendar weeks assume 8 hours a day, 5 days a week. Adding supervisors does not scale linearly.\n\n## 7. Notes\n\n- We cannot see the time your team spent before the first pull request (planning, discussion with a product manager, working out the task). Time from pull request to acceptance is therefore a lower bound of your team's time.\n- The estimate treats every change as one of the first changes MSL makes in this project. MSL tunes itself to the project after every change, so later changes take less effort.\n- Range: the midpoint of each change's calibrated range, plus or minus 9%. The full calibrated range, 920 to 2,870 hours, is in the table of changes below and its CSV export.\n- Sizes follow the estimator's measured bands, renamed S to XL.\n- Supervisor rows: one supervisor equals the MSL estimate in section 5, and each doubling of supervisors cuts the time by 45%. The 45% is our working assumption; it is not measured yet.\n- Complexity and readiness, 1 to 10, use our working formulas over the measured findings; they are not calibrated yet.\n",
+   "complexity": {
+    "score": null,
+    "size": 7,
+    "complexity": null,
+    "coupling": null
+   },
+   "readiness": {
+    "score": null,
+    "hotspots": null,
+    "debt": null,
+    "tests": 7,
+    "ownership": null
+   }
+  }
+ }
+}

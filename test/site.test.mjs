@@ -132,6 +132,7 @@ test("supervisors: 45% less per doubling, weeks at 40 hours", () => {
   assert.deepEqual(Array.from(t, (r) => Array.from(r.hours)), [[1476, 1768], [812, 972], [446, 535], [246, 294]]);
   assert.deepEqual(Array.from(t, (r) => Array.from(r.weeks)), [[37, 44], [20, 24], [11, 13], [6, 7]]);
   assert.equal(ctx.weeksBetween("2026-09-04", "2026-12-04"), 13);
+  assert.equal(ctx.weeksBetween("2026-09-07", "2026-12-06"), 13);
   assert.deepEqual(Array.from(ctx.supervisorTable([45, 53])[3].weeks), [0.2, 0.2], "under a week: one decimal, not 0");
 });
 
@@ -163,7 +164,7 @@ test("bots are not people", () => {
 });
 
 test("the report leads with the client summary and reads what it needs", () => {
-  const order = ['id="sumgrid"', 'id="history"', 'id="breakdown"', 'id="mslest"', 'id="sup"', 'id="notes"', 'id="tasks"'];
+  const order = ['id="summary"', 'id="tasks"', '<script src="summary.js">'];
   const at = order.map((s) => report.indexOf(s));
   assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), `order ${at}`);
   assert.match(report, /associatedPullRequests\(first:1\)\{ nodes\{ number title url createdAt mergedAt author\{ login __typename \} reviews\(first:50\)/);
@@ -215,4 +216,26 @@ test("contributors: the plugin's rule", () => {
     ["41898282+github-actions[bot]@users.noreply.github.com", "github-actions[bot]"],
     ["cy@corp.com", "Cy"],
   ]), 3);
+});
+
+// web/summary.js is the same file as src/summary.cjs in the Claude Code plugin; both
+// render these cases to exactly this HTML and Markdown (test/parity/summary-cases.json there).
+test("shared summary cases: the same blocks, scores and words as the plugin", () => {
+  const sctx = {}; vm.createContext(sctx);
+  vm.runInContext(read("web/summary.js"), sctx);
+  const S = sctx.MSLSummary;
+  const all = JSON.parse(read("test/summary-cases.json"));
+  for (const [k, d] of Object.entries(all.cases)) {
+    assert.equal(S.html(d), all.expected[k].html, `${k} html`);
+    assert.equal(S.md(d), all.expected[k].md, `${k} md`);
+    assert.deepEqual({ ...S.complexity(d.profile) }, all.expected[k].complexity, `${k} complexity`);
+    assert.deepEqual({ ...S.readiness(d.profile) }, all.expected[k].readiness, `${k} readiness`);
+  }
+});
+
+test("the file list gives the profile the plugin reads from git", () => {
+  const sctx = {}; vm.createContext(sctx);
+  vm.runInContext(read("web/summary.js"), sctx);
+  const p = sctx.MSLSummary.filesProfile(["src/a.ts", "src/b.tsx", "src/a.test.ts", "test/fixtures/x.json", "package-lock.json", "README.md", "lib/c.py"], ctx.classify, ctx.extOf);
+  assert.deepEqual({ ...p, languages: Array.from(p.languages) }, { code_files: 3, test_files: 1, directories: 2, languages: ["TypeScript", "Python"] });
 });
