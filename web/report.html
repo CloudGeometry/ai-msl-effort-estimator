@@ -120,6 +120,7 @@
   .big{font-size:26px;font-weight:700;margin:6px 0}
   ul.notes{margin:0;padding-left:20px;font-size:14px}
   ul.notes li{margin-bottom:4px}
+  .dl{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -178,7 +179,12 @@
     <p class="hint" style="margin:0 0 10px">A change is one commit on the main line of the default branch (a merged pull request, as a rule) that adds code or tests: a new feature, a change to how something works, or a bug fix. Sizes by code lines added (tests, lock files and generated files left out): S under 30, M 30 to 149, L 150 to 999, XL 1000 or more.</p>
     <div class="secthead">
       <h2 id="tasksHead">Pull requests</h2>
-      <button class="export" id="export" type="button">Export table (CSV)</button>
+      <span class="dl">
+        <button class="export" id="dlMd" type="button">report.md</button>
+        <button class="export" id="dlHtml" type="button">report.html</button>
+        <button class="export" id="dlPdf" type="button">report.pdf</button>
+        <button class="export" id="export" type="button">Export table (CSV)</button>
+      </span>
     </div>
     <div class="tscroll" style="max-height:460px;overflow-y:auto">
       <table id="tasks">
@@ -251,7 +257,9 @@ function lineCounts(files){
 // RANGE_PCT: the range is the sum of per-PR midpoints plus or minus this share (9% keeps
 // max - min under 20% of min). DOUBLING_CUT: each doubling of MSL supervisors cuts the
 // time by this share (working assumption, not measured). HOURS_PER_WEEK: 8 h x 5 days.
-var OUTLOOK = { RANGE_PCT:0.09, DOUBLING_CUT:0.45, HOURS_PER_WEEK:40, SUPERVISORS:[1,2,4,8] };
+// RATE_USD: the AI-MSL service price per hour (Pro Plan), as in the plugin; the cost is
+// the hours range times it. The page shows the cost, never the rate itself.
+var OUTLOOK = { RANGE_PCT:0.09, DOUBLING_CUT:0.45, HOURS_PER_WEEK:40, SUPERVISORS:[1,2,4,8], RATE_USD:40 };
 // Midpoint of a calibrated range: geometric mean, as the calibration is on a log scale.
 function narrowRange(rows){
   var s=0; rows.forEach(function(r){ var h=runHours(r.loc).h; s+=Math.sqrt(h[0]*h[1]); });
@@ -487,7 +495,7 @@ function makeRow(r, files, people){
 var GQL_CAP = 2000;
 
 // hold the last result so Export can read it
-var lastRows=[], lastMeta={owner:"",repo:"",from:"",to:""};
+var lastRows=[], lastMeta={owner:"",repo:"",from:"",to:""}, lastSummary=null;
 
 var busy=false, runHasToken=false;
 $("form").addEventListener("submit", function(e){
@@ -546,7 +554,8 @@ function summaryData(rp, from, to, sizes, team, weeks, est, sup, lo, hi){
     sizes: sizes,
     team: { weeks: weeks, contributors: team.contributors, reviewers: team.reviewers,
       days: team.reviewers==null ? null : team.avgDaysToAcceptance, needs: "read only with a token, from the pull requests" },
-    msl: { range: est.range, full: [Math.round(lo), Math.round(hi)], pct: OUTLOOK.RANGE_PCT },
+    msl: { range: est.range, full: [Math.round(lo), Math.round(hi)], pct: OUTLOOK.RANGE_PCT,
+      cost: est.range.map(function(h){ return h*OUTLOOK.RATE_USD; }) },
     supervisors: sup, doubling_cut: OUTLOOK.DOUBLING_CUT, hours_per_day: OUTLOOK.HOURS_PER_WEEK/5,
     full_range_where: "the table of changes below and its CSV export",
     missing: "not read on the website: needs the code analysis of the Claude Code plugin",
@@ -590,7 +599,8 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
 
   var est=narrowRange(rows), sup=supervisorTable(est.range), team=teamHistory(rows), weeks=weeksBetween(from,to);
   var sizes={}; ["S","M","L","XL"].forEach(function(s){ var g=bySize[s]; sizes[s]={ n:g.length, median:g.length?median(g.map(function(r){return r.loc;})):null }; });
-  $("summary").innerHTML = MSLSummary.html(summaryData(rp, from, to, sizes, team, weeks, est, sup, lo, hi));
+  lastSummary = summaryData(rp, from, to, sizes, team, weeks, est, sup, lo, hi);
+  $("summary").innerHTML = MSLSummary.html(lastSummary);
 
   // per-PR table
   rows.sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:b.pr-a.pr; });
@@ -604,7 +614,7 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
       "<td class='title'>"+escapeHtml(r.title)+"</td></tr>";
   }).join("");
 
-  lastRows=rows; lastMeta={owner:rp.owner,repo:rp.repo,from:from,to:to};
+  lastRows=rows; lastMeta={owner:rp.owner,repo:rp.repo,from:from,to:to,base:rp.base,total:[lo,hi]};
   $("report").hidden=false;
 }
 
@@ -629,7 +639,7 @@ function errorFailure(err, hasToken){
   return { title:st ? "GitHub returned an error ("+st+")." : "Something went wrong reading from GitHub.", why:(m && !st ? "Details: "+escapeHtml(m.replace(/\.$/,""))+". " : "")+"Nothing was estimated. Try again in a few minutes." };
 }
 function showFailure(f){
-  lastRows=[]; $("report").hidden=true;
+  lastRows=[]; $("report").hidden=true; lastSummary=null;
   setStatus("err",
     "<b>"+f.title+"</b><p class='why'>"+f.why+"</p>"+
     "<b>How to add a read-only GitHub token</b>"+
@@ -644,6 +654,69 @@ function showFailure(f){
 }
 
 function escapeHtml(s){ return (s||"").replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+// ---- Downloads: report.md, report.html and report.pdf, as the plugin writes them ----
+// report.md has the plugin's layout: the shared summary, then the detail with every change.
+// Code health is not measured here, so that section is left out and the hours are not
+// adjusted. report.html is the plugin's report template (report-template.html, the same
+// file as in the plugin) with this report.md in it; the template leaves out the parts
+// that need code health. report.pdf is that page printed by the browser.
+function fmtH(x){ return String(Math.round(x*10)/10); }
+function reportMarkdown(d, rows, base, total){
+  var by={S:0,M:0,L:0,XL:0}; rows.forEach(function(r){ by[r.size]++; });
+  var outside=rows.filter(function(r){ return r.outside; }).length;
+  var L=[MSLSummary.md(d).replace(/\s+$/,""), "", "---", "", "# Detail", "",
+    "## Estimate: changes landed since "+d.from+" until "+d.to, "",
+    "Line of history: "+base+" (first-parent commits).", "",
+    rows.length+" changes (by size: "+["S","M","L","XL"].filter(function(k){ return by[k]; }).map(function(k){ return k+" "+by[k]; }).join(", ")+").", ""];
+  if(outside) L.push(outside+" change(s) are larger than any measured change (marked *). Their hours are held at the largest calibrated value, not extrapolated, so the totals may be low for them.", "");
+  L.push("| | Hours |", "|---|---|", "| Full MSL run, clean (h) | "+fmtH(total[0])+" to "+fmtH(total[1])+" |", "",
+    "Code health is not measured on the website, so the hours are not adjusted for it.", "",
+    "| Commit | Size | Debt of touched code | Multiplier | MSL run h | Adjusted h | Subject |", "|---|---|---|---|---|---|---|");
+  rows.forEach(function(r){
+    var h=fmtH(r.hours[0])+" to "+fmtH(r.hours[1]);
+    L.push("| "+[r.sha.slice(0,10), r.size+(r.outside?"*":""), "n/a", "1", h, h, String(r.title||"").replace(/\|/g,"/").replace(/[\r\n]+/g," ")].join(" | ")+" |");
+  });
+  return L.join("\n")+"\n";
+}
+var REPORT_FOOTER="Made in your browser from GitHub by the AI-MSL Effort Estimator website. Nothing was stored. Code health is not measured on the website.";
+// JSON for a <script> block, ASCII only, as the plugin writes it.
+function scriptJson(x){ return JSON.stringify(x).replace(/[<>&\u007f-\uffff]/g, function(c){ return "\\u"+("000"+c.charCodeAt(0).toString(16)).slice(-4); }); }
+function templatePage(tpl, md, footer){
+  var name=(md.match(/project estimate: ([\w.-]+\/[\w.-]+)/i)||[])[1];
+  var project=!name ? "" : name.toLowerCase()==="hyperdxio/hyperdx" ? "HyperDX" : name.split("/")[1];
+  var title=project ? project+": Delivery Estimates with AI-MSL" : "AI-MSL | Delivery Estimates";
+  return tpl.replace("<title>AI-MSL | Delivery Estimates</title>", function(){ return "<title>"+escapeHtml(title)+"</title>"; })
+    .replace("__MSL_DATA__", function(){ return scriptJson({ md: md, footer: footer, warnings: [] }); });
+}
+var templateText=null;
+function withPage(then){
+  var md=reportMarkdown(lastSummary, lastRows, lastMeta.base, lastMeta.total);
+  var go=function(t){ templateText=t; then(templatePage(t, md, REPORT_FOOTER), md); };
+  if(templateText) return go(templateText);
+  fetch("report-template.html").then(function(r){ if(!r.ok) throw new Error(); return r.text(); }).then(go)
+    .catch(function(){ setStatus("err","<b>The report template could not be loaded.</b> Open the site through the local server (see README)."); });
+}
+function reportName(ext){ return "report-"+lastMeta.owner+"-"+lastMeta.repo+"-"+lastMeta.from+"_"+lastMeta.to+"."+ext; }
+function saveFile(text, type, name){
+  var url=URL.createObjectURL(new Blob([text],{type:type}));
+  var a=document.createElement("a"); a.href=url; a.download=name;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 5000);
+}
+$("dlMd").addEventListener("click", function(){ if(lastSummary) saveFile(reportMarkdown(lastSummary, lastRows, lastMeta.base, lastMeta.total), "text/markdown;charset=utf-8", reportName("md")); });
+$("dlHtml").addEventListener("click", function(){ if(lastSummary) withPage(function(page){ saveFile(page, "text/html;charset=utf-8", reportName("html")); }); });
+// report.pdf: the report page in a frame off screen, printed with its own print layout; choose "Save as PDF".
+$("dlPdf").addEventListener("click", function(){
+  if(!lastSummary) return;
+  withPage(function(page){
+    var old=$("printFrame"); if(old) old.remove();
+    var f=document.createElement("iframe"); f.id="printFrame"; f.title="report.pdf";
+    f.style.cssText="position:fixed;left:-10000px;top:0;width:1100px;height:1400px;border:0";
+    f.onload=function(){ setTimeout(function(){ f.contentWindow.focus(); f.contentWindow.print(); }, 300); };
+    f.srcdoc=page; document.body.appendChild(f);
+  });
+});
 
 // ---- Export table to CSV ----
 function csvCell(s){ s=String(s==null?"":s); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }
