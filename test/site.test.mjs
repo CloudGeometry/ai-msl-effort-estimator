@@ -278,6 +278,9 @@ test("the site's report.md lays out in the plugin's report template, without the
   assert.doesNotMatch(md, /^## Code health/m);
   const page = sctx.templatePage(read("web/report-template.html"), md, sctx.REPORT_FOOTER);
   assert.match(page, /<title>widgets: Delivery Estimates with AI-MSL<\/title>/);
+  // No report.pdf file next to a page made in the browser: the page keeps "Print / PDF".
+  assert.doesNotMatch(page, /"pdf":true/);
+  assert.match(page, /<button id=pdfButton hidden /);
   assert.doesNotMatch(page, /[^\x00-\x7f]/, "ASCII only, as the plugin writes it");
   // Run the page's own script on a stand-in document, as the plugin's tests do.
   const code = page.match(/<script>([\s\S]*?)<\/script>/g).pop().slice(8, -9);
