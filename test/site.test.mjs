@@ -239,3 +239,19 @@ test("the file list gives the profile the plugin reads from git", () => {
   const p = sctx.MSLSummary.filesProfile(["src/a.ts", "src/b.tsx", "src/a.test.ts", "test/fixtures/x.json", "package-lock.json", "README.md", "lib/c.py"], ctx.classify, ctx.extOf);
   assert.deepEqual({ ...p, languages: Array.from(p.languages) }, { code_files: 3, test_files: 1, directories: 2, languages: ["TypeScript", "Python"] });
 });
+
+test("the report offers report.md, report.html and report.pdf, and shows the cost at Pro Plan pricing, not the rate", () => {
+  for (const id of ["dlMd", "dlHtml", "dlPdf", "export"]) assert.match(report, new RegExp(`id="${id}"`), id);
+  assert.match(report, /RATE_USD:40\b/);
+  assert.match(report, /cost: est\.range\.map\(function\(h\)\{ return h\*OUTLOOK\.RATE_USD; \}\)/);
+  const sctx = {};
+  vm.createContext(sctx);
+  vm.runInContext(read("web/summary.js"), sctx);
+  // A shared case with the cost the page adds: the hours range times the rate.
+  const d = JSON.parse(read("test/summary-cases.json")).cases.plugin;
+  d.msl.cost = d.msl.range.map((h) => h * 40);
+  const html = sctx.MSLSummary.html(d), md = sctx.MSLSummary.md(d);
+  assert.match(html + md, /at Pro Plan pricing/);
+  assert.match(md, /## \d+\. What AI-MSL targets/);
+  assert.doesNotMatch(html + md, /an hour|\$40\b/);
+});

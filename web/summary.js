@@ -13,7 +13,7 @@
 //              debt: {critical, high, total} or null, hotspots: {count, of} or null }
 //   sizes: { S: {n, median}, M, L, XL }
 //   team: { weeks, contributors, reviewers or null, days: {S, M, L, XL} or null, needs }
-//   msl: { range: [lo, hi], full: [lo, hi], pct }
+//   msl: { range: [lo, hi], full: [lo, hi], pct, cost: [lo, hi] in USD or absent }
 //   supervisors: [{ n, hours: [lo, hi], weeks: [lo, hi] }], doubling_cut, hours_per_day
 //   full_range_where             where the full range per change is listed
 //   missing                      what to say for a figure this tool cannot measure
@@ -79,7 +79,9 @@
 
   // ---- Words ----
   var fmt = function (x) { return x == null ? "n/a" : Math.round(x).toLocaleString("en-US"); };
-  var range = function (a) { return fmt(a[0]) + " to " + fmt(a[1]); };
+  var range = function (a) { return fmt(a[0]) === fmt(a[1]) ? fmt(a[0]) : fmt(a[0]) + " to " + fmt(a[1]); };
+  var money = function (a) { var f = function (x) { return "$" + fmt(x); }; return f(a[0]) === f(a[1]) ? f(a[0]) : f(a[0]) + " to " + f(a[1]); };
+  var costLine = function (d) { return range(d.msl.range) + " hours at Pro Plan pricing"; };
   var wk = function (w) { return w[0] === w[1] ? String(w[0]) : w[0] + " to " + w[1]; };
   var esc = function (s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); };
   var count = function (n, one, many) { return fmt(n) + " " + (n === 1 ? one : many); };
@@ -148,7 +150,7 @@
     if (w.rd.score != null) cards.push('<div class="kpi"><div class="label">Readiness for AI development</div><div class="value">' + w.rd.score + '<span class="of"> / 10</span></div><div class="bar"><i style="width:' + w.rd.score * 10 + '%"></i></div><div class="sub">hotspots, debt, tests, ownership</div><div class="sub">' + B.E + "</div></div>");
     cards.push(kpi("", w.changesIn, fmt(w.n), [w.sizesLine, B.M]));
     if (t.weeks != null) cards.push(kpi("", "Your team", t.weeks + " weeks", [w.teamLine, B.M]));
-    cards.push(kpi("hl", "With MSL", range(d.msl.range) + " h", ["MSL time plus supervisor time", B.E]));
+    cards.push(kpi("hl", "With MSL", range(d.msl.range) + " h", d.msl.cost ? ["MSL time plus supervisor time", "cost " + money(d.msl.cost) + " at Pro Plan pricing", B.E] : ["MSL time plus supervisor time", B.E]));
     cards.push(kpi("hl", "With " + s8.n + " MSL supervisors", wk(s8.weeks) + " weeks", [range(s8.hours) + " hours", B.E]));
     var o = [];
     o.push('<div class="mslsum">');
@@ -187,7 +189,8 @@
     o.push(tr([["Total"], [fmt(w.n), "num"], [""], [""]], "total"), "</table></div></div>");
 
     o.push(h2("MSL estimate"), '<div class="card hero"><p>If those changes were developed with MSL, that would take</p>');
-    o.push('<div class="range">' + range(d.msl.range) + ' hours</div><p class="muted">MSL time plus supervisor time. ' + B.E + "</p></div>");
+    o.push('<div class="range">' + range(d.msl.range) + ' hours</div><p class="muted">MSL time plus supervisor time. ' + B.E + "</p>" +
+      (d.msl.cost ? '<p class="costlead">and would cost</p><div class="range">' + money(d.msl.cost) + '</div><p class="muted">' + esc(costLine(d)) + ", the AI-MSL service rate. " + B.E + "</p>" : "") + "</div>");
     var est = k;
 
     o.push(h2("MSL supervisors"), '<div class="card"><div class="tablewrap"><table><tr><th>MSL supervisors</th><th>Hours</th><th>Calendar weeks</th><th></th><th>Basis</th></tr>');
@@ -212,7 +215,9 @@
     if (w.rd.score != null) L.push("| Readiness for AI development | **" + w.rd.score + " / 10** | hotspots, debt, tests, ownership | Estimated |");
     L.push("| " + w.changesIn + " | **" + fmt(w.n) + "** | " + w.sizesLine + " | Measured |");
     if (t.weeks != null) L.push("| Your team | **" + t.weeks + " weeks** | " + w.teamLine + " | Measured |");
-    L.push("| With MSL | **" + range(d.msl.range) + " h** | MSL time plus supervisor time | Estimated |",
+    L.push("| With MSL | **" + range(d.msl.range) + " h** | MSL time plus supervisor time | Estimated |");
+    if (d.msl.cost) L.push("| Cost with MSL | **" + money(d.msl.cost) + "** | " + costLine(d) + " | Estimated |");
+    L.push(
       "| With " + s8.n + " MSL supervisors | **" + wk(s8.weeks) + " weeks** | " + range(s8.hours) + " hours | Estimated |");
     if (P.showC) {
       L.push("", h2("Project complexity"), "");
@@ -240,14 +245,26 @@
     SIZES.forEach(function (s) { L.push("| " + s + " | " + fmt(d.sizes[s].n) + " | " + (d.sizes[s].median == null ? "" : fmt(d.sizes[s].median)) + " | Measured |"); });
     L.push("| **Total** | **" + fmt(w.n) + "** | | |", "", h2("MSL estimate"), "", "If those changes were developed with MSL, that would take", "",
       "**" + range(d.msl.range) + " hours**", "", "MSL time plus supervisor time. (Estimated)", "");
+    if (d.msl.cost) L.push("and would cost", "", "**" + money(d.msl.cost) + "**", "", costLine(d) + ", the AI-MSL service rate. (Estimated)", "");
     var est = k;
     L.push(h2("MSL supervisors"), "", "| MSL supervisors | Hours | Calendar weeks | Basis |", "|---|---|---|---|");
     d.supervisors.forEach(function (x) { L.push("| " + x.n + " | " + range(x.hours) + " | " + wk(x.weeks) + " | Estimated |"); });
     if (t.weeks != null) L.push("| Your team | | " + t.weeks + " | Measured |");
     L.push("", w.weeksNote, "", h2("Notes"), "");
     P.notes.forEach(function (x) { L.push("- " + x.replace("in section 5", "in section " + est)); });
+    L.push("", h2("What AI-MSL targets"), "");
+    L.push(TARGETS[0], "");
+    TARGETS.slice(1).forEach(function (x) { L.push("- " + x); });
     return L.join("\n") + "\n";
   }
+
+  // AI-MSL targets, as CloudGeometry states them; targets, not measured results.
+  var TARGETS = [
+    "These are targets, not measured results. Actual results depend on the work and your review requirements.",
+    "**10 to 20% faster delivery each month.** AI-MSL is tuned to your application after every accepted change, so later changes take less effort.",
+    "**Automatic approval for 20 to 50% of changes by month 12**, under rules you have approved. Start with low-risk work in noncritical components.",
+    "**A prioritized roadmap within 24 hours** of receiving your inputs, with an estimate for every item in DevCredits (one DevCredit is one US dollar). Nothing starts until you approve it.",
+  ];
 
   var CSS = [
     ".mslsum{--bg:#fafafa;--surface:#ffffff;--surface-2:#f5f5f5;--ink:#171717;--muted:#525252;--line:#e5e5e5;--navy:#0c2340;--accent:#c2410c;--accent-soft:#fff7ed;--accent-soft-line:#fed7aa;--shadow:0 1px 2px rgba(3,19,40,.05),0 6px 20px rgba(3,19,40,.06);color:var(--ink)}",
@@ -285,7 +302,7 @@
     ".mslsum .stack i{display:flex;align-items:center;justify-content:center;font-style:normal}",
     ".mslsum .stack .s{background:#fdba74;color:#7c2d12}.mslsum .stack .mm{background:#fb923c}.mslsum .stack .l{background:#ea580c}.mslsum .stack .xl{background:#9a3412}",
     ".mslsum tr.total td{font-weight:700}",
-    ".mslsum .hero{text-align:center;padding:26px 18px}.mslsum .hero p{margin:0}",
+    ".mslsum .hero{text-align:center;padding:26px 18px}.mslsum .hero p{margin:0}.mslsum .hero .costlead{margin-top:18px}",
     ".mslsum .hero .range{font-size:clamp(28px,6vw,42px);font-weight:700;color:var(--accent);margin:6px 0 8px;font-family:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace}",
     ".mslsum .barcell{width:28%}.mslsum .barcell i{display:block;height:10px;border-radius:99px;background:var(--accent)}.mslsum .barcell i.team{background:var(--muted)}",
     ".mslsum tr.best td{background:var(--accent-soft)}.mslsum tr.ref td{color:var(--muted);border-top:2px solid var(--line)}",

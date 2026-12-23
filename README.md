@@ -2,7 +2,7 @@
 
 A small website that runs on your own computer. Paste a link to a GitHub repository and pick a period (the last 1, 3 or 6 months): it reads the changes that landed on the main branch in that period from GitHub, with their pull requests, and estimates how long each one would take as a clean AI-MSL run, with a total for the period.
 
-- `web/report.html`: the repository report. A summary in the client's terms (changes by size, the team, one MSL estimate range, MSL supervisors), the team's history in the period, a table of every change with its size, lines and hours, and a CSV export.
+- `web/report.html`: the repository report. A summary in the client's terms (changes by size, the team, one MSL estimate range, MSL supervisors), the team's history in the period, a table of every change with its size, lines and hours, a CSV export, and the report as report.md, report.html and report.pdf.
 - `web/calculator.html`: pick a change size and see the AI-MSL run time next to how long a human team took on changes of that size. Needs no GitHub access.
 
 There is no AI model in the calculation and nothing to configure: no API key and no environment variables. The page does plain arithmetic on hours measured on finished AI-MSL runs. "AI-MSL" in the name is what is estimated, not what does the estimating.
@@ -34,7 +34,7 @@ Open http://localhost:8000/. The home page opens the report. Keep the terminal o
 
 ## The summary
 
-The summary is the same on the website and in the Claude Code plugin: one file renders it in both (`web/summary.js` here, `src/summary.cjs` in the plugin), and both test it against the same cases. It has seven numbered blocks under six cards. Every figure says its basis: **Measured** (counted from git or GitHub) or **Estimated** (calculated). A figure a tool cannot measure is left out (no card, row or block for it) and never guessed; the blocks that remain are numbered in order.
+The summary is the same on the website and in the Claude Code plugin: one file renders it in both (`web/summary.js` here, `src/summary.cjs` in the plugin), and both test it against the same cases. It has seven numbered blocks under six cards, and report.md adds an eighth. Every figure says its basis: **Measured** (counted from git or GitHub) or **Estimated** (calculated). A figure a tool cannot measure is left out (no card, row or block for it) and never guessed; the blocks that remain are numbered in order.
 
 | Block | What it shows |
 |---|---|
@@ -43,9 +43,10 @@ The summary is the same on the website and in the Claude Code plugin: one file r
 | 2. Readiness for AI development | 1 to 10, the mean of four factors. Hotspots: directories with change risk above 70 (0 at 30% of directories). Technical debt: high and critical findings (0 at 40%). Tests: test files per code file (10 at one each). Ownership: high and critical ownership findings (0 at 30%). Dependencies are listed, not scored |
 | 3. Project history | contributors (the authors of the counted changes, for a merged branch of its commits; bots left out, one person with several emails counted once), reviewers (distinct people who reviewed their pull requests), changes merged, and the average days from opening a pull request to its merge, by size |
 | 4. Changes by size | changes and median code lines for S, M, L and XL |
-| 5. MSL estimate | one range for all changes: the midpoint of each change's calibrated range (geometric mean, as the calibration is on a log scale), summed, plus or minus 9%. Max minus min stays under 20% of min |
+| 5. MSL estimate | one range for all changes: the midpoint of each change's calibrated range (geometric mean, as the calibration is on a log scale), summed, plus or minus 9%. Max minus min stays under 20% of min. The cost is the hours range at Pro Plan pricing, the AI-MSL service rate (the rate itself is not shown) |
 | 6. MSL supervisors | hours and calendar weeks with 1, 2, 4 and 8 supervisors. One supervisor equals the MSL estimate; each doubling cuts the time by 45%, a working assumption that is not measured yet. Weeks are hours over 40 (8 hours a day, 5 days a week), next to the team's weeks |
 | 7. Notes | what the figures can and cannot see |
+| 8. What AI-MSL targets | in report.md only: the targets CloudGeometry states for AI-MSL, marked as targets, not measured results |
 
 The 1 to 10 formulas are working formulas, not calibrated yet. What each tool can measure:
 
@@ -55,6 +56,16 @@ The 1 to 10 formulas are working formulas, not calibrated yet. What each tool ca
 | Size and tests (from the file list) | yes | yes, the same figures |
 | Code complexity, coupling, hotspots, debt, ownership, frameworks: so the two scores | no: they need the code analysis of the plugin | yes |
 | Reviewers, days from pull request to merge | with a token | no: the plugin reads only the local clone |
+
+## Downloads
+
+Under the summary, next to the CSV export, the page offers the report as files, the same three the plugin writes:
+
+- `report.md`: the summary in Markdown, then every change.
+- `report.html`: one self-contained page with the summary and the table of changes; no scripts, loads nothing.
+- `report.pdf`: the browser prints the report without the form and the buttons; choose "Save as PDF" in the print dialog.
+
+The files are made in your browser; nothing is sent anywhere. The plugin's report.html and report.pdf also carry the code-health sections, which need the plugin's code analysis.
 
 ## How the hours are calculated
 

@@ -120,6 +120,9 @@
   .big{font-size:26px;font-weight:700;margin:6px 0}
   ul.notes{margin:0;padding-left:20px;font-size:14px}
   ul.notes li{margin-bottom:4px}
+  .dl{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+  @media print{header .lede,.card:has(#form),.status,.dl,#report .hint{display:none}
+    .tscroll{max-height:none!important;overflow:visible!important;border:0}thead th{position:static}body{background:#fff}tr{break-inside:avoid}}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -178,7 +181,12 @@
     <p class="hint" style="margin:0 0 10px">A change is one commit on the main line of the default branch (a merged pull request, as a rule) that adds code or tests: a new feature, a change to how something works, or a bug fix. Sizes by code lines added (tests, lock files and generated files left out): S under 30, M 30 to 149, L 150 to 999, XL 1000 or more.</p>
     <div class="secthead">
       <h2 id="tasksHead">Pull requests</h2>
-      <button class="export" id="export" type="button">Export table (CSV)</button>
+      <span class="dl">
+        <button class="export" id="dlMd" type="button">report.md</button>
+        <button class="export" id="dlHtml" type="button">report.html</button>
+        <button class="export" id="dlPdf" type="button">report.pdf</button>
+        <button class="export" id="export" type="button">Export table (CSV)</button>
+      </span>
     </div>
     <div class="tscroll" style="max-height:460px;overflow-y:auto">
       <table id="tasks">
@@ -251,7 +259,9 @@ function lineCounts(files){
 // RANGE_PCT: the range is the sum of per-PR midpoints plus or minus this share (9% keeps
 // max - min under 20% of min). DOUBLING_CUT: each doubling of MSL supervisors cuts the
 // time by this share (working assumption, not measured). HOURS_PER_WEEK: 8 h x 5 days.
-var OUTLOOK = { RANGE_PCT:0.09, DOUBLING_CUT:0.45, HOURS_PER_WEEK:40, SUPERVISORS:[1,2,4,8] };
+// RATE_USD: the AI-MSL service price per hour (Pro Plan), as in the plugin; the cost is
+// the hours range times it. The page shows the cost, never the rate itself.
+var OUTLOOK = { RANGE_PCT:0.09, DOUBLING_CUT:0.45, HOURS_PER_WEEK:40, SUPERVISORS:[1,2,4,8], RATE_USD:40 };
 // Midpoint of a calibrated range: geometric mean, as the calibration is on a log scale.
 function narrowRange(rows){
   var s=0; rows.forEach(function(r){ var h=runHours(r.loc).h; s+=Math.sqrt(h[0]*h[1]); });
@@ -487,7 +497,7 @@ function makeRow(r, files, people){
 var GQL_CAP = 2000;
 
 // hold the last result so Export can read it
-var lastRows=[], lastMeta={owner:"",repo:"",from:"",to:""};
+var lastRows=[], lastMeta={owner:"",repo:"",from:"",to:""}, lastSummary=null;
 
 var busy=false, runHasToken=false;
 $("form").addEventListener("submit", function(e){
@@ -546,7 +556,8 @@ function summaryData(rp, from, to, sizes, team, weeks, est, sup, lo, hi){
     sizes: sizes,
     team: { weeks: weeks, contributors: team.contributors, reviewers: team.reviewers,
       days: team.reviewers==null ? null : team.avgDaysToAcceptance, needs: "read only with a token, from the pull requests" },
-    msl: { range: est.range, full: [Math.round(lo), Math.round(hi)], pct: OUTLOOK.RANGE_PCT },
+    msl: { range: est.range, full: [Math.round(lo), Math.round(hi)], pct: OUTLOOK.RANGE_PCT,
+      cost: est.range.map(function(h){ return h*OUTLOOK.RATE_USD; }) },
     supervisors: sup, doubling_cut: OUTLOOK.DOUBLING_CUT, hours_per_day: OUTLOOK.HOURS_PER_WEEK/5,
     full_range_where: "the table of changes below and its CSV export",
     missing: "not read on the website: needs the code analysis of the Claude Code plugin",
@@ -590,7 +601,8 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
 
   var est=narrowRange(rows), sup=supervisorTable(est.range), team=teamHistory(rows), weeks=weeksBetween(from,to);
   var sizes={}; ["S","M","L","XL"].forEach(function(s){ var g=bySize[s]; sizes[s]={ n:g.length, median:g.length?median(g.map(function(r){return r.loc;})):null }; });
-  $("summary").innerHTML = MSLSummary.html(summaryData(rp, from, to, sizes, team, weeks, est, sup, lo, hi));
+  lastSummary = summaryData(rp, from, to, sizes, team, weeks, est, sup, lo, hi);
+  $("summary").innerHTML = MSLSummary.html(lastSummary);
 
   // per-PR table
   rows.sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:b.pr-a.pr; });
@@ -629,7 +641,7 @@ function errorFailure(err, hasToken){
   return { title:st ? "GitHub returned an error ("+st+")." : "Something went wrong reading from GitHub.", why:(m && !st ? "Details: "+escapeHtml(m.replace(/\.$/,""))+". " : "")+"Nothing was estimated. Try again in a few minutes." };
 }
 function showFailure(f){
-  lastRows=[]; $("report").hidden=true;
+  lastRows=[]; $("report").hidden=true; lastSummary=null;
   setStatus("err",
     "<b>"+f.title+"</b><p class='why'>"+f.why+"</p>"+
     "<b>How to add a read-only GitHub token</b>"+
@@ -644,6 +656,38 @@ function showFailure(f){
 }
 
 function escapeHtml(s){ return (s||"").replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+// ---- Downloads: the report as Markdown, as a page and as a PDF, the files the plugin writes ----
+function reportName(ext){ return "report-"+lastMeta.owner+"-"+lastMeta.repo+"-"+lastMeta.from+"_"+lastMeta.to+"."+ext; }
+function saveFile(text, type, name){
+  var url=URL.createObjectURL(new Blob([text],{type:type}));
+  var a=document.createElement("a"); a.href=url; a.download=name;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 5000);
+}
+function mdCell(s){ return String(s==null?"":s).replace(/\|/g,"\\|").replace(/[\r\n]+/g," "); }
+// report.md: the summary in the plugin's words, then every change.
+function reportMd(){
+  var L=[MSLSummary.md(lastSummary).replace(/\s+$/,""), "", "---", "", "## Changes ("+lastRows.length+")", "",
+    "| Date | PR or commit | Size | Code lines | AI-MSL (h) | Title |", "|---|---|---|---|---|---|"];
+  lastRows.forEach(function(r){
+    L.push("| "+[r.date, r.pr?"#"+r.pr:r.sha.slice(0,7), r.size, r.loc, r.hours[0]+" to "+r.hours[1]+(r.outside?" *":""), mdCell(r.title)].join(" | ")+" |");
+  });
+  return L.join("\n")+"\n";
+}
+// report.html: one self-contained page with the summary and the table; no scripts, loads nothing.
+function reportPage(){
+  var table=document.querySelector("#tasks").outerHTML;
+  return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"+
+    "<title>AI-MSL project estimate: "+escapeHtml(lastSummary.repo)+"</title><style>body{margin:0;background:#f6f7f9;color:#1d2330;font:15px/1.5 system-ui,sans-serif}"+
+    ".wrap{max-width:820px;margin:0 auto;padding:24px 18px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:7px 10px;border-bottom:1px solid #e3e6ea;text-align:left}"+
+    "th{font-size:11.5px;text-transform:uppercase;color:#5b6474}td.n{text-align:right}a{color:#b4531a}"+MSLSummary.css+"</style></head><body><div class=\"wrap\">"+
+    MSLSummary.html(lastSummary)+"<h2>Changes ("+lastRows.length+")</h2>"+table+"</div></body></html>";
+}
+$("dlMd").addEventListener("click", function(){ if(lastSummary) saveFile(reportMd(), "text/markdown;charset=utf-8", reportName("md")); });
+$("dlHtml").addEventListener("click", function(){ if(lastSummary) saveFile(reportPage(), "text/html;charset=utf-8", reportName("html")); });
+// report.pdf: the browser prints the report, without the form and the buttons; choose "Save as PDF".
+$("dlPdf").addEventListener("click", function(){ if(!lastSummary) return; var t=document.title; document.title=reportName("pdf").replace(/\.pdf$/,""); window.print(); document.title=t; });
 
 // ---- Export table to CSV ----
 function csvCell(s){ s=String(s==null?"":s); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }
