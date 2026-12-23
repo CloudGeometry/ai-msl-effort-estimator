@@ -591,7 +591,7 @@ function finish(rows, total, partial, hitLimit, rp, from, to){
   var lo=sum(rows,0), hi=sum(rows,1);
   var outside=rows.filter(function(r){ return r.outside; }).length;
 
-  var note = "Complete: all "+read+" changes that landed on "+escapeHtml(rp.base)+" in the period."+
+  var note = "Complete: "+(read===1?"the one change":"all "+read+" changes")+" that landed on "+escapeHtml(rp.base)+" in the period."+
     (dropped ? " "+dropped+" of them add no code or tests (dependency bumps, docs) and are not counted." : "");
   if(outside) note += "<br>"+outside+" change"+(outside>1?"s are":" is")+" over 2,000 code lines, past the largest measured change (marked *). "+
     (outside>1?"Their":"Its")+" hours are held at the 2,000-line value and may be low.";
