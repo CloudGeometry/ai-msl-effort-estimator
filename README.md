@@ -59,13 +59,13 @@ The 1 to 10 formulas are working formulas, not calibrated yet. What each tool ca
 
 ## Downloads
 
-Under the summary, next to the CSV export, the page offers the report as files, the same three the plugin writes:
+Under the summary, next to the CSV export, the page offers the report as the three files the plugin writes:
 
-- `report.md`: the summary in Markdown, then every change.
-- `report.html`: one self-contained page with the summary and the table of changes; no scripts, loads nothing.
-- `report.pdf`: the browser prints the report without the form and the buttons; choose "Save as PDF" in the print dialog.
+- `report.md`: the plugin's layout: the summary, then the detail with every change.
+- `report.html`: the plugin's report page. `web/report-template.html` is the same file as `plugin/src/report-template.html` in the plugin; the page puts this report.md in it. Code health is not measured on the website, so the template leaves out its parts (the project scores, where the risk sits, the code-health adjustment and the debt columns) and the hours are not adjusted for it.
+- `report.pdf`: that page printed by the browser with its own print layout; choose "Save as PDF" in the print dialog.
 
-The files are made in your browser; nothing is sent anywhere. The plugin's report.html and report.pdf also carry the code-health sections, which need the plugin's code analysis.
+The files are made in your browser; nothing is sent anywhere. report.html and report.pdf need the site to be opened through the local server (see Run it), which serves the template.
 
 ## How the hours are calculated
 

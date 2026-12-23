@@ -255,3 +255,39 @@ test("the report offers report.md, report.html and report.pdf, and shows the cos
   assert.match(md, /## \d+\. What AI-MSL targets/);
   assert.doesNotMatch(html + md, /an hour|\$40\b/);
 });
+
+// report.html and report.pdf: the plugin's report template (web/report-template.html,
+// the same file as plugin/src/report-template.html) with the site's report.md in it.
+test("the site's report.md lays out in the plugin's report template, without the code-health parts", () => {
+  const sctx = { escapeHtml: (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]) };
+  vm.createContext(sctx);
+  vm.runInContext(read("web/summary.js"), sctx);
+  vm.runInContext(between(report, "function fmtH", "var templateText"), sctx);
+  const d = JSON.parse(read("test/summary-cases.json")).cases.plugin;
+  d.repo = "acme/widgets";
+  d.sizes = { S: { n: 2, median: 5 }, M: { n: 1, median: 40 }, L: { n: 0, median: null }, XL: { n: 0, median: null } };
+  d.team.contributors = 2;
+  d.msl.cost = d.msl.range.map((h) => h * 40);
+  const rows = [
+    { sha: "a".repeat(40), size: "S", outside: false, hours: [1.9, 5.5], title: "fix: one | two" },
+    { sha: "b".repeat(40), size: "S", outside: false, hours: [1.9, 5.6], title: "feat: three" },
+    { sha: "c".repeat(40), size: "M", outside: false, hours: [2.1, 6.4], title: "fix: four" },
+  ];
+  const md = sctx.reportMarkdown(d, rows, "main", [5.9, 17.5]);
+  assert.match(md, /^Line of history: main \(first-parent commits\)\.$/m);
+  assert.doesNotMatch(md, /^## Code health/m);
+  const page = sctx.templatePage(read("web/report-template.html"), md, sctx.REPORT_FOOTER);
+  assert.match(page, /<title>widgets: Delivery Estimates with AI-MSL<\/title>/);
+  assert.doesNotMatch(page, /[^\x00-\x7f]/, "ASCII only, as the plugin writes it");
+  // Run the page's own script on a stand-in document, as the plugin's tests do.
+  const code = page.match(/<script>([\s\S]*?)<\/script>/g).pop().slice(8, -9);
+  const data = page.match(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/)[1];
+  const els = {};
+  const el = (id) => (els[id] ||= { id, value: "", selectedIndex: 0, textContent: id === "data" ? data : "", innerHTML: "" });
+  vm.runInNewContext(code, { document: { getElementById: el } });
+  const out = els.report.innerHTML;
+  assert.equal(els.error.textContent, "");
+  for (const s of ["widgets: Delivery Estimates with AI-MSL", "Calendar time with AI-MSL supervisors", "Business Case", "What the team shipped", "Evidence appendix", "<th>Hours</th>", "Made in your browser"]) assert.ok(out.includes(s), s);
+  for (const s of ["Analysis confidence", "Where the risk sits", "code-health adjustment", "<th>Debt</th>"]) assert.ok(!out.includes(s), s);
+  assert.doesNotMatch(out, /an hour|\$40\b/);
+});
