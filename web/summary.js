@@ -193,9 +193,11 @@
       (d.msl.cost ? '<p class="costlead">and would cost</p><div class="range">' + money(d.msl.cost) + '</div><p class="muted">' + esc(costLine(d)) + ", the AI-MSL service rate. " + B.E + "</p>" : "") + "</div>");
     var est = k;
 
+    // Bars share one scale, the longest of the rows, so the team's bar never runs past its cell.
+    var longest = Math.max(top.weeks[1], t.weeks || 0);
     o.push(h2("MSL supervisors"), '<div class="card"><div class="tablewrap"><table><tr><th>MSL supervisors</th><th>Hours</th><th>Calendar weeks</th><th></th><th>Basis</th></tr>');
-    d.supervisors.forEach(function (x, i) { o.push(tr([[String(x.n), "num"], [range(x.hours), "num"], [wk(x.weeks), "num"], ['<i style="width:' + pct(x.weeks[1], top.weeks[1]) + '%"></i>', "barcell"], [B.E]], i === d.supervisors.length - 1 ? "best" : "")); });
-    if (t.weeks != null) o.push(tr([["Your team"], [""], [String(t.weeks), "num"], ['<i class="team" style="width:' + pct(t.weeks, top.weeks[1]) + '%"></i>', "barcell"], [B.M]], "ref"));
+    d.supervisors.forEach(function (x, i) { o.push(tr([[String(x.n), "num"], [range(x.hours), "num"], [wk(x.weeks), "num"], ['<i style="width:' + pct(x.weeks[1], longest) + '%"></i>', "barcell"], [B.E]], i === d.supervisors.length - 1 ? "best" : "")); });
+    if (t.weeks != null) o.push(tr([["Your team"], [""], [String(t.weeks), "num"], ['<i class="team" style="width:' + pct(t.weeks, longest) + '%"></i>', "barcell"], [B.M]], "ref"));
     o.push('</table></div><p class="muted">' + esc(w.weeksNote) + "</p></div>");
 
     o.push(h2("Notes"), '<div class="card"><ul>' + P.notes.map(function (x) { return "<li>" + esc(x.replace("in section 5", "in section " + est)) + "</li>"; }).join("") + "</ul></div>");
